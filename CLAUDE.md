@@ -13,7 +13,7 @@ The Players context: who a Player is, and how one challenges another to a Game. 
 
 - Lint and typecheck: `pnpm check`
 - Test: `pnpm test`
-- Deploy: merging to `main` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it.
+- Deploy: merging to `main` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it. It ends with go-game-fe's two-player test, which plays on the deployed site.
 
 ## Domain
 
