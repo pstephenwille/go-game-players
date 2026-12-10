@@ -10,10 +10,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": [
-            "repo:pstephenwille/go-game-players:environment:dev",
-            "repo:pstephenwille@498165/go-game-players@nvironment:dev"
-          ]
+          "token.actions.githubusercontent.com:sub": "repo:pstephenwille@498165/go-game-players@1490723925:environment:dev"
         }
       }
     }
