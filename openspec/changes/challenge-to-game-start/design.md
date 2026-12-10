@@ -27,7 +27,7 @@ Challenge and Game ids are random UUIDs.
 
 ### The event is sent from the table's stream
 
-A second function reads the table's stream and sends `GameStarted` whenever a Challenge becomes accepted. Saving and announcing therefore cannot come apart: if the save succeeds, the stream carries it until it is sent. After repeated failures the record goes to a dead-letter queue, so one bad record can't block the rest.
+A second function reads the table's stream and sends `GameStarted` whenever a Challenge becomes accepted. Saving and announcing therefore cannot come apart: if the save succeeds, the stream carries it until it is sent. After 15 minutes of failures the record is saved to an S3 bucket, so one bad record can't block the rest. A queue would keep only a pointer to the record, which the stream forgets after a day.
 
 Alternative rejected: sending the event inside the accept request. A crash between the save and the send would lose the Game.
 
@@ -59,12 +59,12 @@ Version 0.3.0 documents the `playerId` claim, and the EventBridge source (`go-ga
 
 ### Tooling
 
-SST 4 and Node 24 on arm64 in `us-east-1`, as in `backend-poker-timer`. Biome and TypeScript for static analysis, and Vitest for tests.
+SST 4, Hono 4 and Node 24 on arm64 in `us-east-1`, as in `backend-poker-timer`. Biome and TypeScript for static analysis, and Vitest for tests.
 
 ## Risks / Trade-offs
 
 - [A failure in the token function blocks sign-in] → It makes one or two table requests, and the deployed test exercises it on every deploy.
-- [The dead-letter queue can fill unnoticed] → Acceptable without users. Add an alarm before there are any.
+- [Failed events can pile up unnoticed] → Acceptable without users. Add an alarm before there are any.
 - [Cognito's built-in email sends about 50 messages a day] → Enough for `dev`. The tests confirm their users directly.
 - [Tests leave Challenges behind in `dev`] → They are small and no one can list them.
 

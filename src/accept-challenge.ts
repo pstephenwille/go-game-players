@@ -1,0 +1,52 @@
+import { randomUUID } from "node:crypto";
+import type {
+  AcceptedChallenge,
+  Color,
+  PendingChallenge,
+} from "./challenge.ts";
+import type { ChallengeStore } from "./challenge-store.ts";
+import { PlayersProblem } from "./players-problem.ts";
+
+export async function acceptChallenge(
+  challenges: ChallengeStore,
+  challengeId: string,
+  playerId: string,
+  chooseCreatorColor: () => Color,
+): Promise<AcceptedChallenge> {
+  const challenge = await challenges.find(challengeId);
+  if (!challenge) throw new PlayersProblem("challenge-not-found");
+  if (challenge.creatorPlayerId === playerId) {
+    throw new PlayersProblem("own-challenge");
+  }
+
+  const accepted =
+    challenge.status === "accepted"
+      ? challenge
+      : await challenges.acceptIfPending(
+          startGame(challenge, playerId, chooseCreatorColor()),
+        );
+  if (accepted.acceptorPlayerId !== playerId) {
+    throw new PlayersProblem("challenge-already-accepted");
+  }
+  return accepted;
+}
+
+function startGame(
+  { challengeId, creatorPlayerId }: PendingChallenge,
+  acceptorPlayerId: string,
+  creatorColor: Color,
+): AcceptedChallenge {
+  const [blackPlayerId, whitePlayerId] =
+    creatorColor === "black"
+      ? [creatorPlayerId, acceptorPlayerId]
+      : [acceptorPlayerId, creatorPlayerId];
+  return {
+    challengeId,
+    status: "accepted",
+    creatorPlayerId,
+    acceptorPlayerId,
+    gameId: randomUUID(),
+    blackPlayerId,
+    whitePlayerId,
+  };
+}

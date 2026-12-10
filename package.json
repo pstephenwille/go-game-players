@@ -26,6 +26,7 @@
     "@aws-sdk/client-dynamodb": "3.1187.0",
     "@aws-sdk/client-eventbridge": "3.1187.0",
     "@aws-sdk/lib-dynamodb": "3.1187.0",
-    "hono": "5.0.0"
+    "@aws-sdk/util-dynamodb": "3.996.10",
+    "hono": "4.13.20"
   }
 }
