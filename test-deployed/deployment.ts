@@ -30,15 +30,13 @@ export async function findDeployment(): Promise<Deployment> {
     return value;
   }
 
-  const { testClientId, deliveredEventsUrl } = JSON.parse(
-    readFileSync(SST_OUTPUTS, "utf8"),
-  );
+  const { deliveredEventsUrl } = JSON.parse(readFileSync(SST_OUTPUTS, "utf8"));
   return {
     apiUrl: publishedValue("api-url").replace(/\/$/, ""),
     eventBusArn: publishedValue("event-bus-arn"),
     userPoolId: publishedValue("user-pool-id"),
     webClientId: publishedValue("web-client-id"),
-    testClientId,
+    testClientId: publishedValue("test-client-id"),
     deliveredEventsUrl,
   };
 }

@@ -128,6 +128,7 @@ export default $config({
       "api-url": api.url,
       "event-bus-arn": eventBus.arn,
       "user-pool-id": userPool.id,
+      "test-client-id": testClient.id,
       "web-client-id": webClient.id,
     };
     for (const [name, value] of Object.entries(published)) {
@@ -139,7 +140,6 @@ export default $config({
     }
 
     return {
-      testClientId: testClient.id,
       deliveredEventsUrl: deliveredEvents.url,
     };
   },
