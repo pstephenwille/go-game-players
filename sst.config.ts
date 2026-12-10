@@ -1,0 +1,146 @@
+/// <reference path="./.sst/platform/config.d.ts" />
+
+const AWS_REGION = "us-east-1";
+const SHARED_STAGE = "dev";
+const EVENT_SOURCE = "go-game.players";
+const FUNCTION_DEFAULTS = {
+  architecture: "arm64",
+  runtime: "nodejs24.x",
+} as const;
+const OLDEST_EVENT_TO_RETRY_SECONDS = 15 * 60;
+const DELIVERED_EVENT_RETENTION_SECONDS = 5 * 60;
+
+export default $config({
+  app(input) {
+    if (input.stage !== SHARED_STAGE) {
+      throw new Error(`The only stage is ${SHARED_STAGE}, not ${input.stage}`);
+    }
+    return {
+      name: "go-game-players",
+      home: "aws",
+      removal: "retain",
+      providers: { aws: { region: AWS_REGION } },
+    };
+  },
+
+  async run() {
+    const playersTable = new sst.aws.Dynamo("Players", {
+      fields: { cognitoUserId: "string" },
+      primaryIndex: { hashKey: "cognitoUserId" },
+    });
+    const challengesTable = new sst.aws.Dynamo("Challenges", {
+      fields: { challengeId: "string" },
+      primaryIndex: { hashKey: "challengeId" },
+      stream: "new-and-old-images",
+    });
+    const eventBus = new sst.aws.Bus("Events");
+
+    const addPlayerId = new sst.aws.Function("AddPlayerId", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/player-id.handler",
+      environment: { PLAYERS_TABLE: playersTable.name },
+      permissions: [
+        {
+          actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
+          resources: [playersTable.arn],
+        },
+      ],
+    });
+    const userPool = new sst.aws.CognitoUserPool("Accounts", {
+      usernames: ["email"],
+      triggers: { preTokenGeneration: addPlayerId.arn },
+    });
+    const webClient = new aws.cognito.UserPoolClient("WebClient", {
+      userPoolId: userPool.id,
+      explicitAuthFlows: ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
+      preventUserExistenceErrors: "ENABLED",
+    });
+    const testClient = new aws.cognito.UserPoolClient("TestClient", {
+      userPoolId: userPool.id,
+      explicitAuthFlows: ["ALLOW_ADMIN_USER_PASSWORD_AUTH"],
+      preventUserExistenceErrors: "ENABLED",
+    });
+
+    const api = new sst.aws.ApiGatewayV2("Api");
+    const signedIn = api.addAuthorizer({
+      name: "SignedIn",
+      jwt: {
+        issuer: $interpolate`https://cognito-idp.${AWS_REGION}.amazonaws.com/${userPool.id}`,
+        audiences: [webClient.id, testClient.id],
+      },
+    });
+    const serveApi = new sst.aws.Function("ServeApi", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/api.handler",
+      environment: { CHALLENGES_TABLE: challengesTable.name },
+      permissions: [
+        {
+          actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
+          resources: [challengesTable.arn],
+        },
+      ],
+    });
+    api.route("$default", serveApi.arn, {
+      auth: { jwt: { authorizer: signedIn.id } },
+    });
+
+    const failedEvents = new sst.aws.Bucket("FailedEvents");
+    const announceGames = new sst.aws.Function("AnnounceGames", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/announce-game-start.handler",
+      environment: { EVENT_BUS_NAME: eventBus.name },
+      permissions: [
+        { actions: ["events:PutEvents"], resources: [eventBus.arn] },
+        {
+          actions: [
+            "dynamodb:DescribeStream",
+            "dynamodb:GetRecords",
+            "dynamodb:GetShardIterator",
+            "dynamodb:ListStreams",
+          ],
+          resources: [challengesTable.nodes.table.streamArn],
+        },
+        {
+          actions: ["s3:PutObject", "s3:ListBucket"],
+          resources: [failedEvents.arn, $interpolate`${failedEvents.arn}/*`],
+        },
+      ],
+    });
+    new aws.lambda.EventSourceMapping("AcceptedChallenges", {
+      eventSourceArn: challengesTable.nodes.table.streamArn,
+      functionName: announceGames.name,
+      startingPosition: "TRIM_HORIZON",
+      batchSize: 1,
+      maximumRecordAgeInSeconds: OLDEST_EVENT_TO_RETRY_SECONDS,
+      destinationConfig: { onFailure: { destinationArn: failedEvents.arn } },
+    });
+
+    const deliveredEvents = new sst.aws.Queue("DeliveredEvents", {
+      transform: {
+        queue: { messageRetentionSeconds: DELIVERED_EVENT_RETENTION_SECONDS },
+      },
+    });
+    eventBus.subscribeQueue("DeliveryTest", deliveredEvents, {
+      pattern: { source: [EVENT_SOURCE] },
+    });
+
+    const published = {
+      "api-url": api.url,
+      "event-bus-arn": eventBus.arn,
+      "user-pool-id": userPool.id,
+      "web-client-id": webClient.id,
+    };
+    for (const [name, value] of Object.entries(published)) {
+      new aws.ssm.Parameter(`Published-${name}`, {
+        name: `/go-game/${$app.stage}/players/${name}`,
+        type: "String",
+        value,
+      });
+    }
+
+    return {
+      testClientId: testClient.id,
+      deliveredEventsUrl: deliveredEvents.url,
+    };
+  },
+});

@@ -1,0 +1,13 @@
+import { handle } from "hono/aws-lambda";
+import { createApp } from "../app.ts";
+import { ChallengeStore } from "../challenge-store.ts";
+import { chooseColorAtRandom } from "../color-assignment.ts";
+import { database } from "./database.ts";
+import { requiredEnvironment } from "./required-environment.ts";
+
+const challenges = new ChallengeStore(
+  database,
+  requiredEnvironment("CHALLENGES_TABLE"),
+);
+
+export const handler = handle(createApp(challenges, chooseColorAtRandom));
