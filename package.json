@@ -7,16 +7,21 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "biome check . && tsc",
-    "test": "vitest run"
+    "check": "biome check . && tsc && tsc -p tsconfig.infra.json",
+    "test": "vitest run",
+    "test:deployed": "vitest run --config vitest.deployed.config.ts"
   },
   "devDependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "3.1187.0",
+    "@aws-sdk/client-sqs": "3.1187.0",
+    "@aws-sdk/client-ssm": "3.1187.0",
     "@biomejs/biome": "2.6.10",
     "@pstephenwille/go-game-domain": "0.3.0",
     "@types/aws-lambda": "8.10.164",
     "@types/node": "24.19.4",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "sst": "4.17.2",
     "testcontainers": "12.2.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2",

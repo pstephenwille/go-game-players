@@ -1,0 +1,112 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SstStateAndPublishedParameters",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:GetParametersByPath",
+        "ssm:PutParameter",
+        "ssm:DeleteParameter",
+        "ssm:AddTagsToResource",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/sst/*",
+        "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/go-game/*/players",
+        "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/go-game/*/players/*"
+      ]
+    },
+    {
+      "Sid": "DescribeParameters",
+      "Effect": "Allow",
+      "Action": "ssm:DescribeParameters",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppAndSstBuckets",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::go-game-players-*",
+        "arn:aws:s3:::sst-state-*",
+        "arn:aws:s3:::sst-asset-*"
+      ]
+    },
+    {
+      "Sid": "ListBuckets",
+      "Effect": "Allow",
+      "Action": "s3:ListAllMyBuckets",
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppResources",
+      "Effect": "Allow",
+      "Action": ["dynamodb:*", "events:*", "lambda:*", "sqs:*"],
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/go-game-players-*",
+        "arn:aws:events:us-east-1:ACCOUNT_ID:event-bus/go-game-players-*",
+        "arn:aws:events:us-east-1:ACCOUNT_ID:rule/go-game-players-*",
+        "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:go-game-players-*",
+        "arn:aws:sqs:us-east-1:ACCOUNT_ID:go-game-players-*"
+      ]
+    },
+    {
+      "Sid": "StreamSubscriptions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateEventSourceMapping",
+        "lambda:DeleteEventSourceMapping",
+        "lambda:GetEventSourceMapping",
+        "lambda:UpdateEventSourceMapping",
+        "lambda:ListTags",
+        "lambda:TagResource",
+        "lambda:UntagResource"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AppExecutionRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:UpdateRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:PassRole",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole"
+      ],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/go-game-players-*"
+    },
+    {
+      "Sid": "ReadAwsManagedPolicies",
+      "Effect": "Allow",
+      "Action": ["iam:GetPolicy", "iam:GetPolicyVersion"],
+      "Resource": "arn:aws:iam::aws:policy/*"
+    },
+    {
+      "Sid": "AppServices",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:*",
+        "logs:*",
+        "cognito-idp:*",
+        "sts:GetCallerIdentity",
+        "tag:GetResources"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
