@@ -3,6 +3,11 @@
 const AWS_REGION = "us-east-1";
 const SHARED_STAGE = "dev";
 const EVENT_SOURCE = "go-game.players";
+/**
+ * Leaves out OPTIONS, because a browser's preflight check carries no token and
+ * API Gateway answers it only when no route matches.
+ */
+const AUTHENTICATED_METHODS = ["GET", "POST"];
 const FUNCTION_DEFAULTS = {
   architecture: "arm64",
   runtime: "nodejs24.x",
@@ -80,9 +85,11 @@ export default $config({
         },
       ],
     });
-    api.route("$default", serveApi.arn, {
-      auth: { jwt: { authorizer: signedIn.id } },
-    });
+    for (const method of AUTHENTICATED_METHODS) {
+      api.route(`${method} /{proxy+}`, serveApi.arn, {
+        auth: { jwt: { authorizer: signedIn.id } },
+      });
+    }
 
     const failedEvents = new sst.aws.Bucket("FailedEvents");
     const announceGames = new sst.aws.Function("AnnounceGames", {
