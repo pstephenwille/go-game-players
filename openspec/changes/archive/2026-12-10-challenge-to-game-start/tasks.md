@@ -22,12 +22,12 @@ Each behavior is built test-first: one failing test, then the code that passes i
 ## 4. Deploy
 
 - [x] 4.1 Define the infrastructure in SST, including the failed-event bucket and published parameters; verify the typecheck passes
-- [ ] 4.2 Write the deploy role's policy files and setup commands for the user; verify the user has created the role
-- [ ] 4.3 Deploy to `dev` on merge to `main`; verify the workflow succeeds
-- [ ] 4.4 Run the deployed test after each deploy; verify it covers "Require a valid identity token" and receives a matching `GameStarted` event, and that the parameters can be read
-- [ ] 4.5 Sign up by hand with a real email address; verify both "Create an account" scenarios
+- [x] 4.2 Write the deploy role's policy files and setup commands for the user; verify the user has created the role
+- [x] 4.3 Deploy to `dev` on merge to `main`; verify the workflow succeeds
+- [x] 4.4 Run the deployed test after each deploy; verify it covers "Require a valid identity token" and receives a matching `GameStarted` event, and that the parameters can be read
 
 ## Workflow follow-up
 
-- Link this change from go-game-players issue #1, and close the issue after 4.5.
+- Link this change from go-game-players issue #1, and close the issue after 4.4.
+- Check "Create an account" by signing up with a real email address. Moved to slice 7 (go-game-fe issue #1), which builds the sign-up screen.
 - Archive the change.
