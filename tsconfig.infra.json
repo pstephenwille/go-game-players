@@ -6,5 +6,6 @@
     "lib": ["ESNext", "DOM"],
     "verbatimModuleSyntax": false
   },
-  "include": ["sst.config.ts"]
+  "include": ["sst.config.ts"],
+  "exclude": []
 }
