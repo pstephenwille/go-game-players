@@ -6,8 +6,14 @@ import {
   AdminSetUserPasswordCommand,
   CognitoIdentityProviderClient,
 } from "@aws-sdk/client-cognito-identity-provider";
+import { deleteRecordsOf } from "./test-records.ts";
 
 const cognito = new CognitoIdentityProviderClient();
+
+interface TemporaryAccount {
+  username: string;
+  cognitoUserId: string;
+}
 
 export interface SignedInAccount {
   username: string;
@@ -18,7 +24,7 @@ export interface SignedInAccount {
 export class TemporaryAccounts {
   readonly #userPoolId: string;
   readonly #clientId: string;
-  readonly #usernames: string[] = [];
+  readonly #accounts: TemporaryAccount[] = [];
 
   constructor(userPoolId: string, clientId: string) {
     this.#userPoolId = userPoolId;
@@ -29,10 +35,12 @@ export class TemporaryAccounts {
     const username = `${randomUUID()}@example.com`;
     const password = `Aa1!${randomUUID()}`;
     const account = { UserPoolId: this.#userPoolId, Username: username };
-    await cognito.send(
+    const { User } = await cognito.send(
       new AdminCreateUserCommand({ ...account, MessageAction: "SUPPRESS" }),
     );
-    this.#usernames.push(username);
+    const cognitoUserId = User?.Username;
+    if (!cognitoUserId) throw new Error("Cognito created no account");
+    this.#accounts.push({ username, cognitoUserId });
     await cognito.send(
       new AdminSetUserPasswordCommand({
         ...account,
@@ -54,10 +62,14 @@ export class TemporaryAccounts {
   }
 
   async deleteAll(): Promise<void> {
-    for (const Username of this.#usernames) {
+    for (const { username, cognitoUserId } of this.#accounts) {
       await cognito.send(
-        new AdminDeleteUserCommand({ UserPoolId: this.#userPoolId, Username }),
+        new AdminDeleteUserCommand({
+          UserPoolId: this.#userPoolId,
+          Username: username,
+        }),
       );
+      await deleteRecordsOf(cognitoUserId);
     }
   }
 }

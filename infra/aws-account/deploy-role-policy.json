@@ -107,6 +107,27 @@
         "tag:GetResources"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "FindTablesForTests",
+      "Effect": "Allow",
+      "Action": "dynamodb:ListTables",
+      "Resource": "*"
+    },
+    {
+      "Sid": "FindTestChallenges",
+      "Effect": "Allow",
+      "Action": "dynamodb:Scan",
+      "Resource": "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/go-game-players-dev-ChallengesTable-*"
+    },
+    {
+      "Sid": "DeleteTestRecords",
+      "Effect": "Allow",
+      "Action": "dynamodb:DeleteItem",
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/go-game-players-dev-*",
+        "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/go-game-gameplay-dev-GamesTable-*"
+      ]
     }
   ]
 }
