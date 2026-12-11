@@ -1,6 +1,7 @@
 import { createApp } from "../../src/app.ts";
 import type { Color } from "../../src/challenge.ts";
 import { ChallengeStore } from "../../src/challenge-store.ts";
+import { PlayerNameStore } from "../../src/player-name-store.ts";
 import { assertMatchesContract } from "./players-contract.ts";
 import { connectToDynamoDbLocal, createTable } from "./tables.ts";
 
@@ -10,6 +11,8 @@ interface ReplyBody {
   gameId?: string;
   color?: string;
   code?: string;
+  playerId?: string;
+  playerName?: string;
 }
 
 export interface Reply {
@@ -22,6 +25,9 @@ export interface PlayersApi {
   createChallengeWithoutPlayerId(): Promise<Reply>;
   readChallenge(playerId: string, challengeId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
+  choosePlayerName(playerId: string, playerName: unknown): Promise<Reply>;
+  sendPlayerNameBody(playerId: string, body: string): Promise<Reply>;
+  readPlayer(readerPlayerId: string, playerId: string): Promise<Reply>;
 }
 
 interface PlayersApiOptions {
@@ -32,27 +38,30 @@ export async function startPlayersApi({
   creatorColor = "black",
 }: PlayersApiOptions = {}): Promise<PlayersApi> {
   const database = connectToDynamoDbLocal();
-  const tableName = await createTable(database, "challengeId");
+  const challengesTable = await createTable(database, "challengeId");
+  const playerNamesTable = await createTable(database, "playerId");
   const app = createApp(
-    new ChallengeStore(database, tableName),
+    new ChallengeStore(database, challengesTable),
+    new PlayerNameStore(database, playerNamesTable),
     () => creatorColor,
   );
 
   async function send(
-    method: "get" | "post",
+    method: "get" | "post" | "put",
     contractPath: string,
     path: string,
     claims: Record<string, string>,
+    body?: string,
   ): Promise<Reply> {
     const event = { requestContext: { authorizer: { jwt: { claims } } } };
     const response = await app.request(
       path,
-      { method: method.toUpperCase() },
+      { method: method.toUpperCase(), body },
       { event },
     );
     await assertMatchesContract(method, contractPath, response);
-    const body = (await response.json()) as ReplyBody;
-    return { status: response.status, body };
+    const replyBody = (await response.json()) as ReplyBody;
+    return { status: response.status, body: replyBody };
   }
 
   return {
@@ -71,6 +80,20 @@ export async function startPlayersApi({
         `/challenges/${challengeId}/acceptance`,
         { playerId },
       ),
+    choosePlayerName: (playerId, playerName) =>
+      send(
+        "put",
+        "/player-name",
+        "/player-name",
+        { playerId },
+        JSON.stringify({ playerName }),
+      ),
+    sendPlayerNameBody: (playerId, body) =>
+      send("put", "/player-name", "/player-name", { playerId }, body),
+    readPlayer: (readerPlayerId, playerId) =>
+      send("get", "/players/{playerId}", `/players/${playerId}`, {
+        playerId: readerPlayerId,
+      }),
   };
 }
 

@@ -17,7 +17,7 @@ interface ContractResponse {
   content?: Record<string, MediaType>;
 }
 
-type ContractMethod = "get" | "post";
+type ContractMethod = "get" | "post" | "put";
 
 type ContractPath = Partial<
   Record<
