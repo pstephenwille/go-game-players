@@ -70,7 +70,9 @@ export default $config({
       preventUserExistenceErrors: "ENABLED",
     });
 
-    const api = new sst.aws.ApiGatewayV2("Api");
+    const api = new sst.aws.ApiGatewayV2("Api", {
+      cors: { allowHeaders: ["authorization", "content-type"] },
+    });
     const signedIn = api.addAuthorizer({
       name: "SignedIn",
       jwt: {
