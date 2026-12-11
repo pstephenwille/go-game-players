@@ -1,4 +1,5 @@
 const PROBLEMS = {
+  "invalid-player-name": { status: 400, title: "Not a usable Player Name" },
   unauthenticated: { status: 401, title: "Sign in as a Player" },
   "not-your-challenge": {
     status: 403,

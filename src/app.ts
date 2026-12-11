@@ -4,6 +4,8 @@ import { Hono } from "hono";
 import { acceptChallenge } from "./accept-challenge.ts";
 import type { Challenge, Color, PendingChallenge } from "./challenge.ts";
 import type { ChallengeStore } from "./challenge-store.ts";
+import { readPlayerName } from "./player-name.ts";
+import type { PlayerNameStore } from "./player-name-store.ts";
 import { PlayersProblem } from "./players-problem.ts";
 
 interface Environment {
@@ -27,6 +29,7 @@ function describeChallenge(challenge: Challenge, playerId: string) {
 
 export function createApp(
   challenges: ChallengeStore,
+  playerNames: PlayerNameStore,
   chooseCreatorColor: () => Color,
 ) {
   const app = new Hono<Environment>();
@@ -68,6 +71,19 @@ export function createApp(
       chooseCreatorColor,
     );
     return context.json(describeChallenge(accepted, playerId));
+  });
+
+  app.get("/players/:playerId", async (context) => {
+    const playerId = context.req.param("playerId");
+    const playerName = await playerNames.find(playerId);
+    return context.json({ playerId, playerName });
+  });
+
+  app.put("/player-name", async (context) => {
+    const playerId = context.get("playerId");
+    const playerName = readPlayerName(await context.req.text());
+    await playerNames.set(playerId, playerName);
+    return context.json({ playerId, playerName });
   });
 
   app.onError((error, context) => {

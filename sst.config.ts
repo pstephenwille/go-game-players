@@ -7,7 +7,7 @@ const EVENT_SOURCE = "go-game.players";
  * Leaves out OPTIONS, because a browser's preflight check carries no token and
  * API Gateway answers it only when no route matches.
  */
-const AUTHENTICATED_METHODS = ["GET", "POST"];
+const AUTHENTICATED_METHODS = ["GET", "POST", "PUT"];
 const FUNCTION_DEFAULTS = {
   architecture: "arm64",
   runtime: "nodejs24.x",
@@ -37,6 +37,10 @@ export default $config({
       fields: { challengeId: "string" },
       primaryIndex: { hashKey: "challengeId" },
       stream: "new-and-old-images",
+    });
+    const playerNamesTable = new sst.aws.Dynamo("PlayerNames", {
+      fields: { playerId: "string" },
+      primaryIndex: { hashKey: "playerId" },
     });
     const eventBus = new sst.aws.Bus("Events");
 
@@ -77,11 +81,14 @@ export default $config({
     const serveApi = new sst.aws.Function("ServeApi", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/api.handler",
-      environment: { CHALLENGES_TABLE: challengesTable.name },
+      environment: {
+        CHALLENGES_TABLE: challengesTable.name,
+        PLAYER_NAMES_TABLE: playerNamesTable.name,
+      },
       permissions: [
         {
           actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
-          resources: [challengesTable.arn],
+          resources: [challengesTable.arn, playerNamesTable.arn],
         },
       ],
     });
