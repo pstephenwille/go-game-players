@@ -12,6 +12,8 @@ const FUNCTION_DEFAULTS = {
   architecture: "arm64",
   runtime: "nodejs24.x",
 } as const;
+/** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
+const PERMISSIONS_BOUNDARY = "go-game-players-boundary";
 const OLDEST_EVENT_TO_RETRY_SECONDS = 15 * 60;
 const DELIVERED_EVENT_RETENTION_SECONDS = 5 * 60;
 
@@ -29,6 +31,10 @@ export default $config({
   },
 
   async run() {
+    const { accountId } = await aws.getCallerIdentity();
+    $transform(aws.iam.Role, (role) => {
+      role.permissionsBoundary = `arn:aws:iam::${accountId}:policy/${PERMISSIONS_BOUNDARY}`;
+    });
     const playersTable = new sst.aws.Dynamo("Players", {
       fields: { cognitoUserId: "string" },
       primaryIndex: { hashKey: "cognitoUserId" },
