@@ -31,8 +31,8 @@ async function readBody(response: Response): Promise<ReplyBody> {
   return (await response.json()) as ReplyBody;
 }
 
-/** Gameplay accepts only 9×9 Games until go-game-domain#59 is deployed. */
-const BOARD_SIZE = 9;
+/** Larger than 9×9, so every deployed run proves the chosen size reaches the event. */
+const BOARD_SIZE = 19;
 
 function post(path: string, token?: string, body?: object): Promise<Response> {
   const headers = new Headers();
