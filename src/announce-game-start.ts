@@ -8,7 +8,6 @@ import type { AcceptedChallenge, Challenge } from "./challenge.ts";
 
 const EVENT_SOURCE = "go-game.players";
 const GAME_STARTED = "GameStarted";
-const BOARD_SIZE = 9;
 
 type StreamImage = NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
 
@@ -29,7 +28,7 @@ function describeGameStart(challenge: AcceptedChallenge) {
     gameId: challenge.gameId,
     blackPlayerId: challenge.blackPlayerId,
     whitePlayerId: challenge.whitePlayerId,
-    boardSize: BOARD_SIZE,
+    boardSize: challenge.boardSize,
   };
 }
 

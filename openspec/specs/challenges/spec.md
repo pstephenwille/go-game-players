@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets one Player start a Game with a friend by sharing a Challenge. Requests, responses and problem codes are those of the Players contract in `@pstephenwille/go-game-domain` 0.3.
+Lets one Player start a Game with a friend by sharing a Challenge. Requests, responses and problem codes are those of the Players contract in `@pstephenwille/go-game-domain` 0.14.
 
 ## Requirements
 
@@ -17,30 +17,35 @@ Every response this service sends SHALL match the Players contract in the instal
 
 ### Requirement: Create a Challenge
 
-A Player SHALL be able to create any number of Challenges, each with an id that cannot be guessed.
+A Player SHALL be able to create any number of Challenges, each with an id that cannot be guessed and the Board Size they choose: 9, 13 or 19.
 
 #### Scenario: Challenge created
 
-- **WHEN** a Player creates a Challenge
-- **THEN** the response has status 201, the Challenge's id and a status of pending
+- **WHEN** a Player creates a Challenge on Board Size 13
+- **THEN** the response has status 201, the Challenge's id, a status of pending, Board Size 13 and that Player as its creator
+
+#### Scenario: No usable Board Size
+
+- **WHEN** a Player creates a Challenge with no Board Size, one other than 9, 13 or 19, or a body that is not JSON
+- **THEN** it is rejected as `invalid-board-size`
 
 ### Requirement: Read a Challenge
 
-Only a Challenge's own Players SHALL be able to read it. Before it is accepted, that is only the Player who created it.
+Any signed-in Player SHALL be able to read a pending Challenge, so a friend with its link sees its Board Size before accepting. Only its two Players SHALL be able to read an accepted Challenge.
 
 #### Scenario: Pending Challenge
 
-- **WHEN** the Player who created a pending Challenge reads it
-- **THEN** the response has a status of pending
+- **WHEN** any Player reads a pending Challenge
+- **THEN** the response has a status of pending, its Board Size and the Player who created it
 
 #### Scenario: Accepted Challenge
 
 - **WHEN** each Player of an accepted Challenge reads it
-- **THEN** both see the same Game id, and each sees their own Color
+- **THEN** both see the same Board Size and Game id, and each sees their own Color
 
-#### Scenario: Someone else's Challenge
+#### Scenario: Someone else's accepted Challenge
 
-- **WHEN** any other Player reads it
+- **WHEN** any other Player reads an accepted Challenge
 - **THEN** it is rejected as `not-your-challenge`
 
 #### Scenario: Unknown Challenge

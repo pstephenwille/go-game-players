@@ -32,7 +32,7 @@ export async function acceptChallenge(
 }
 
 function startGame(
-  { challengeId, creatorPlayerId }: PendingChallenge,
+  { challengeId, creatorPlayerId, boardSize }: PendingChallenge,
   acceptorPlayerId: string,
   creatorColor: Color,
 ): AcceptedChallenge {
@@ -44,6 +44,7 @@ function startGame(
     challengeId,
     status: "accepted",
     creatorPlayerId,
+    boardSize,
     acceptorPlayerId,
     gameId: randomUUID(),
     blackPlayerId,

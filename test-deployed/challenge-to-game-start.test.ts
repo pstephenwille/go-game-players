@@ -31,10 +31,17 @@ async function readBody(response: Response): Promise<ReplyBody> {
   return (await response.json()) as ReplyBody;
 }
 
-function post(path: string, token?: string): Promise<Response> {
+/** Gameplay accepts only 9×9 Games until go-game-domain#59 is deployed. */
+const BOARD_SIZE = 9;
+
+function post(path: string, token?: string, body?: object): Promise<Response> {
   const headers = new Headers();
   if (token) headers.set("authorization", `Bearer ${token}`);
-  return fetch(deployment.apiUrl + path, { method: "POST", headers });
+  return fetch(deployment.apiUrl + path, {
+    method: "POST",
+    headers,
+    body: body && JSON.stringify(body),
+  });
 }
 
 function playerIdIn(identityToken: string): string {
@@ -61,7 +68,9 @@ test("an access token is rejected as unauthenticated", async () => {
 });
 
 test("accepting a Challenge announces its Game to other services", async () => {
-  const created = await post("/challenges", creator.identityToken);
+  const created = await post("/challenges", creator.identityToken, {
+    boardSize: BOARD_SIZE,
+  });
   expect(created.status).toBe(201);
   const { challengeId } = await readBody(created);
 
@@ -82,5 +91,6 @@ test("accepting a Challenge announces its Game to other services", async () => {
     gameId,
     [friendSeat]: playerIdIn(friend.identityToken),
     [creatorSeat]: playerIdIn(creator.identityToken),
+    boardSize: BOARD_SIZE,
   });
 });

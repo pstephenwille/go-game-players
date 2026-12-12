@@ -14,6 +14,7 @@ const pending: PendingChallenge = {
   challengeId: randomUUID(),
   status: "pending",
   creatorPlayerId: randomUUID(),
+  boardSize: 13,
 };
 const acceptorPlayerId = randomUUID();
 const accepted: AcceptedChallenge = {
@@ -59,7 +60,7 @@ const deletion: DynamoDBRecord = {
   dynamodb: { OldImage: image(accepted) },
 };
 
-test("an accepted Challenge announces its Game", async () => {
+test("an accepted Challenge announces its Game on its Board Size", async () => {
   await announce(acceptance);
 
   expect(eventBus.sentEvents).toHaveLength(1);
@@ -76,7 +77,7 @@ test("an accepted Challenge announces its Game", async () => {
     gameId: accepted.gameId,
     blackPlayerId: accepted.blackPlayerId,
     whitePlayerId: accepted.whitePlayerId,
-    boardSize: 9,
+    boardSize: 13,
   });
 });
 

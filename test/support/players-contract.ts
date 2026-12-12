@@ -36,20 +36,28 @@ const domainPackage = dirname(
     "@pstephenwille/go-game-domain/package.json",
   ),
 );
-const contractDirectory = join(domainPackage, "contracts/players");
+const contractsDirectory = join(domainPackage, "contracts");
 const contract: Contract = parse(
-  readFileSync(join(contractDirectory, "openapi.yaml"), "utf8"),
+  readFileSync(join(contractsDirectory, "players/openapi.yaml"), "utf8"),
 );
-const SCHEMA_BASE = "https://players.example/";
+/** Mirrors the package's folders, so references into another context resolve. */
+const CONTRACTS_URL = "https://domain.example/contracts/";
+const SCHEMA_BASE = `${CONTRACTS_URL}players/`;
+const CONTEXTS_REFERENCED = ["players", "gameplay"];
 const validators = loadSchemas();
 
 function loadSchemas(): Ajv2020 {
   const ajv = new Ajv2020({ allErrors: true });
   ajvFormats.default(ajv);
-  const schemaDirectory = join(contractDirectory, "schemas");
-  for (const file of readdirSync(schemaDirectory)) {
-    const schema = readFileSync(join(schemaDirectory, file), "utf8");
-    ajv.addSchema(JSON.parse(schema), schemaUrl(`./schemas/${file}`));
+  for (const context of CONTEXTS_REFERENCED) {
+    const schemaDirectory = join(contractsDirectory, context, "schemas");
+    for (const file of readdirSync(schemaDirectory)) {
+      const schema = readFileSync(join(schemaDirectory, file), "utf8");
+      ajv.addSchema(
+        JSON.parse(schema),
+        new URL(`${context}/schemas/${file}`, CONTRACTS_URL).href,
+      );
+    }
   }
   return ajv;
 }
