@@ -26,6 +26,7 @@ test("the first other Player to accept joins a new Game", async () => {
   expect(reply.body).toEqual({
     challengeId,
     status: "accepted",
+    boardSize: 19,
     gameId: expect.any(String),
     color: "white",
   });
@@ -114,6 +115,7 @@ test("any other Player cannot read an accepted Challenge", async () => {
   const reply = await api.readChallenge(thirdPlayer, challengeId);
 
   expect(reply.status).toBe(403);
+  expect(reply.body.code).toBe("not-your-challenge");
 });
 
 test("the accepting Player plays Black when the creator plays White", async () => {

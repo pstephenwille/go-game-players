@@ -1,5 +1,9 @@
 const PROBLEMS = {
   "invalid-player-name": { status: 400, title: "Not a usable Player Name" },
+  "invalid-board-size": {
+    status: 400,
+    title: "Choose a Board Size of 9, 13 or 19",
+  },
   unauthenticated: { status: 401, title: "Sign in as a Player" },
   "not-your-challenge": {
     status: 403,

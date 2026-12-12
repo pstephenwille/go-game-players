@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
 import { acceptChallenge } from "./accept-challenge.ts";
+import { readBoardSize } from "./board-size.ts";
 import type { Challenge, Color, PendingChallenge } from "./challenge.ts";
 import type { ChallengeStore } from "./challenge-store.ts";
 import { readPlayerName } from "./player-name.ts";
@@ -13,18 +14,23 @@ interface Environment {
   Variables: { playerId: string };
 }
 
-function isPlayerOf(challenge: Challenge, playerId: string): boolean {
+/** A pending Challenge is open to whoever has its link, so a friend can see it before accepting. */
+function mayRead(challenge: Challenge, playerId: string): boolean {
   return (
+    challenge.status === "pending" ||
     playerId === challenge.creatorPlayerId ||
-    (challenge.status === "accepted" && playerId === challenge.acceptorPlayerId)
+    playerId === challenge.acceptorPlayerId
   );
 }
 
 function describeChallenge(challenge: Challenge, playerId: string) {
-  const { challengeId, status } = challenge;
-  if (status === "pending") return { challengeId, status };
+  const { challengeId, status, boardSize } = challenge;
+  if (status === "pending") {
+    const { creatorPlayerId } = challenge;
+    return { challengeId, status, boardSize, creatorPlayerId };
+  }
   const color: Color = playerId === challenge.blackPlayerId ? "black" : "white";
-  return { challengeId, status, gameId: challenge.gameId, color };
+  return { challengeId, status, boardSize, gameId: challenge.gameId, color };
 }
 
 export function createApp(
@@ -47,6 +53,7 @@ export function createApp(
       challengeId: randomUUID(),
       status: "pending",
       creatorPlayerId: playerId,
+      boardSize: readBoardSize(await context.req.text()),
     };
     await challenges.add(challenge);
     return context.json(describeChallenge(challenge, playerId), 201);
@@ -56,7 +63,7 @@ export function createApp(
     const playerId = context.get("playerId");
     const challenge = await challenges.find(context.req.param("challengeId"));
     if (!challenge) throw new PlayersProblem("challenge-not-found");
-    if (!isPlayerOf(challenge, playerId)) {
+    if (!mayRead(challenge, playerId)) {
       throw new PlayersProblem("not-your-challenge");
     }
     return context.json(describeChallenge(challenge, playerId));

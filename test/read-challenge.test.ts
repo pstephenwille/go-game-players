@@ -21,16 +21,26 @@ test("the Player who created a pending Challenge reads it", async () => {
   const reply = await api.readChallenge(creator, challengeId);
 
   expect(reply.status).toBe(200);
-  expect(reply.body).toEqual({ challengeId, status: "pending" });
+  expect(reply.body).toEqual({
+    challengeId,
+    status: "pending",
+    boardSize: 19,
+    creatorPlayerId: creator,
+  });
 });
 
-test("any other Player cannot read it", async () => {
-  const challengeId = await createdChallengeId(api, creator);
+test("a friend with the link reads a pending Challenge before accepting", async () => {
+  const challengeId = await createdChallengeId(api, creator, 13);
 
   const reply = await api.readChallenge(stranger, challengeId);
 
-  expect(reply.status).toBe(403);
-  expect(reply.body.code).toBe("not-your-challenge");
+  expect(reply.status).toBe(200);
+  expect(reply.body).toEqual({
+    challengeId,
+    status: "pending",
+    boardSize: 13,
+    creatorPlayerId: creator,
+  });
 });
 
 test("a Challenge that does not exist is not found", async () => {

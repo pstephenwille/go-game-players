@@ -10,6 +10,8 @@ interface ReplyBody {
   status?: string | number;
   gameId?: string;
   color?: string;
+  boardSize?: number;
+  creatorPlayerId?: string;
   code?: string;
   playerId?: string;
   playerName?: string;
@@ -21,7 +23,8 @@ export interface Reply {
 }
 
 export interface PlayersApi {
-  createChallenge(playerId: string): Promise<Reply>;
+  createChallenge(playerId: string, request?: object): Promise<Reply>;
+  sendChallengeBody(playerId: string, body: string): Promise<Reply>;
   createChallengeWithoutPlayerId(): Promise<Reply>;
   readChallenge(playerId: string, challengeId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
@@ -65,8 +68,16 @@ export async function startPlayersApi({
   }
 
   return {
-    createChallenge: (playerId) =>
-      send("post", "/challenges", "/challenges", { playerId }),
+    createChallenge: (playerId, request) =>
+      send(
+        "post",
+        "/challenges",
+        "/challenges",
+        { playerId },
+        request && JSON.stringify(request),
+      ),
+    sendChallengeBody: (playerId, body) =>
+      send("post", "/challenges", "/challenges", { playerId }, body),
     createChallengeWithoutPlayerId: () =>
       send("post", "/challenges", "/challenges", {}),
     readChallenge: (playerId, challengeId) =>
@@ -100,8 +111,9 @@ export async function startPlayersApi({
 export async function createdChallengeId(
   api: PlayersApi,
   playerId: string,
+  boardSize = 19,
 ): Promise<string> {
-  const { body } = await api.createChallenge(playerId);
+  const { body } = await api.createChallenge(playerId, { boardSize });
   if (!body.challengeId) throw new Error("The Challenge has no id");
   return body.challengeId;
 }
