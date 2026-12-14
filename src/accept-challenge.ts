@@ -25,6 +25,7 @@ export async function acceptChallenge(
       : await challenges.acceptIfPending(
           startGame(challenge, playerId, chooseCreatorColor()),
         );
+  if (!accepted) throw new PlayersProblem("challenge-not-found");
   if (accepted.acceptorPlayerId !== playerId) {
     throw new PlayersProblem("challenge-already-accepted");
   }

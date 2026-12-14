@@ -60,6 +60,10 @@ const deletion: DynamoDBRecord = {
   eventName: "REMOVE",
   dynamodb: { OldImage: image(accepted) },
 };
+const cancellation: DynamoDBRecord = {
+  eventName: "REMOVE",
+  dynamodb: { OldImage: image(pending) },
+};
 
 test("an accepted Challenge announces its Game on its Board Size", async () => {
   await announce(acceptance);
@@ -86,6 +90,7 @@ test.each([
   ["created Challenge", created],
   ["later edit of an accepted Challenge", laterEdit],
   ["deleted Challenge", deletion],
+  ["canceled Challenge", cancellation],
 ])("a %s announces nothing", async (_change, record) => {
   await announce(record);
 

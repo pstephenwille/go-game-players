@@ -3,6 +3,7 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer } from "aws-lambda";
 import { Hono } from "hono";
 import { acceptChallenge } from "./accept-challenge.ts";
 import { readBoardSize } from "./board-size.ts";
+import { cancelChallenge } from "./cancel-challenge.ts";
 import type { Challenge, Color, PendingChallenge } from "./challenge.ts";
 import type { ChallengeStore } from "./challenge-store.ts";
 import { readPlayerName } from "./player-name.ts";
@@ -79,6 +80,15 @@ export function createApp(
       throw new PlayersProblem("not-your-challenge");
     }
     return context.json(describeChallenge(challenge, playerId));
+  });
+
+  app.delete("/challenges/:challengeId", async (context) => {
+    await cancelChallenge(
+      challenges,
+      context.req.param("challengeId"),
+      context.get("playerId"),
+    );
+    return context.body(null, 204);
   });
 
   app.post("/challenges/:challengeId/acceptance", async (context) => {
