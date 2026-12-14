@@ -46,6 +46,13 @@ function post(path: string, token?: string, body?: object): Promise<Response> {
   });
 }
 
+function cancel(challengeId: string, token: string): Promise<Response> {
+  return fetch(`${deployment.apiUrl}/challenges/${challengeId}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
 function get(path: string, token: string): Promise<Response> {
   return fetch(deployment.apiUrl + path, {
     headers: { authorization: `Bearer ${token}` },
@@ -135,4 +142,18 @@ test("a Player lists the Challenge they just created", async () => {
   );
 
   expect(schemaProblems("pending-challenges.schema.json", listed)).toBe("");
+});
+
+test("a Player cancels a Challenge they created, which is then not found", async () => {
+  const created = await post("/challenges", creator.identityToken, {
+    boardSize: BOARD_SIZE,
+  });
+  const { challengeId = "" } = await readBody(created);
+
+  const canceled = await cancel(challengeId, creator.identityToken);
+
+  expect(canceled.status).toBe(204);
+  const read = await get(`/challenges/${challengeId}`, creator.identityToken);
+  expect(read.status).toBe(404);
+  expect(await read.json()).toMatchObject({ code: "challenge-not-found" });
 });

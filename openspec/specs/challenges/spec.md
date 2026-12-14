@@ -129,3 +129,47 @@ A signed-in Player SHALL be able to list the Pending Challenges they created, ne
 
 - **WHEN** a Player who has created no Challenge, or whose Challenges were all accepted, lists their Pending Challenges
 - **THEN** the response has status 200 and an empty list
+
+### Requirement: Cancel a Challenge
+
+The Player who created a Pending Challenge SHALL be able to cancel it, which deletes it for good. No one else SHALL be able to, and an accepted Challenge SHALL NOT be canceled.
+
+#### Scenario: Creator cancels
+
+- **WHEN** the creator cancels their Pending Challenge
+- **THEN** the response has status 204, and reading it afterwards is rejected as `challenge-not-found`
+
+#### Scenario: Canceled Challenge cannot be accepted
+
+- **WHEN** a friend accepts a Challenge after its creator canceled it
+- **THEN** it is rejected as `challenge-not-found`
+
+#### Scenario: Left out of the list
+
+- **WHEN** the creator lists their Pending Challenges after canceling one of two
+- **THEN** only the other is listed
+
+#### Scenario: Someone else cancels
+
+- **WHEN** a Player cancels a Challenge they did not create
+- **THEN** it is rejected as `not-your-challenge` and the Challenge stays pending
+
+#### Scenario: Accepted Challenge
+
+- **WHEN** the creator cancels a Challenge a friend already accepted
+- **THEN** it is rejected as `challenge-already-accepted` and the Game stands
+
+#### Scenario: Unknown Challenge
+
+- **WHEN** a Player cancels a Challenge that does not exist, or already canceled
+- **THEN** it is rejected as `challenge-not-found`
+
+#### Scenario: Cancel and accept at once
+
+- **WHEN** the creator cancels while a friend accepts at the same moment
+- **THEN** exactly one succeeds: either the Challenge is gone and the acceptance is rejected as `challenge-not-found`, or the Game starts and the cancel is rejected as `challenge-already-accepted`
+
+#### Scenario: No Game announced
+
+- **WHEN** a Pending Challenge is canceled
+- **THEN** no game-start event is sent

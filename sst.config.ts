@@ -7,7 +7,7 @@ const EVENT_SOURCE = "go-game.players";
  * Leaves out OPTIONS, because a browser's preflight check carries no token and
  * API Gateway answers it only when no route matches.
  */
-const AUTHENTICATED_METHODS = ["GET", "POST", "PUT"];
+const AUTHENTICATED_METHODS = ["GET", "POST", "PUT", "DELETE"];
 const FUNCTION_DEFAULTS = {
   architecture: "arm64",
   runtime: "nodejs24.x",
@@ -104,6 +104,10 @@ export default $config({
         {
           actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
           resources: [challengesTable.arn, playerNamesTable.arn],
+        },
+        {
+          actions: ["dynamodb:DeleteItem"],
+          resources: [challengesTable.arn],
         },
         {
           actions: ["dynamodb:Query"],

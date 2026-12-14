@@ -1,5 +1,6 @@
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import {
+  DeleteCommand,
   type DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
@@ -39,6 +40,25 @@ export class ChallengeStore {
     return Item as Challenge | undefined;
   }
 
+  /** Returns false when the Challenge was no longer pending, because an acceptance or another cancel got there first. */
+  async deleteIfPending(challengeId: string): Promise<boolean> {
+    try {
+      await this.#database.send(
+        new DeleteCommand({
+          TableName: this.#tableName,
+          Key: { challengeId },
+          ConditionExpression: "#status = :pending",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":pending": "pending" },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+      return false;
+    }
+  }
+
   /** Reads every page, because the status filter applies after each page is read. */
   async listPending(creatorPlayerId: string): Promise<PendingChallenge[]> {
     const pages = paginateQuery(
@@ -65,11 +85,12 @@ export class ChallengeStore {
 
   /**
    * Returns whichever acceptance is stored, because when several Players accept
-   * at once, the losers need to learn who won.
+   * at once, the losers need to learn who won. Returns undefined when the
+   * Challenge was canceled first.
    */
   async acceptIfPending(
     accepted: AcceptedChallenge,
-  ): Promise<AcceptedChallenge> {
+  ): Promise<AcceptedChallenge | undefined> {
     try {
       await this.#database.send(
         new PutCommand({
@@ -84,7 +105,8 @@ export class ChallengeStore {
     } catch (error) {
       if (!(error instanceof ConditionalCheckFailedException)) throw error;
       const stored = await this.find(accepted.challengeId);
-      if (stored?.status !== "accepted") throw error;
+      if (!stored) return undefined;
+      if (stored.status !== "accepted") throw error;
       return stored;
     }
   }

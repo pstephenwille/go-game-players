@@ -34,6 +34,7 @@ export interface PlayersApi {
   createChallengeWithoutPlayerId(): Promise<Reply>;
   readChallenge(playerId: string, challengeId: string): Promise<Reply>;
   listPendingChallenges(playerId: string): Promise<Reply>;
+  cancelChallenge(playerId: string, challengeId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
   choosePlayerName(playerId: string, playerName: unknown): Promise<Reply>;
   sendPlayerNameBody(playerId: string, body: string): Promise<Reply>;
@@ -71,7 +72,7 @@ export async function startPlayersApi({
   );
 
   async function send(
-    method: "get" | "post" | "put",
+    method: "get" | "post" | "put" | "delete",
     contractPath: string,
     path: string,
     claims: Record<string, string>,
@@ -84,7 +85,8 @@ export async function startPlayersApi({
       { event },
     );
     await assertMatchesContract(method, contractPath, response);
-    const replyBody = (await response.json()) as ReplyBody;
+    const text = await response.text();
+    const replyBody = (text ? JSON.parse(text) : {}) as ReplyBody;
     return { status: response.status, body: replyBody };
   }
 
@@ -107,6 +109,13 @@ export async function startPlayersApi({
       }),
     listPendingChallenges: (playerId) =>
       send("get", "/challenges", "/challenges", { playerId }),
+    cancelChallenge: (playerId, challengeId) =>
+      send(
+        "delete",
+        "/challenges/{challengeId}",
+        `/challenges/${challengeId}`,
+        { playerId },
+      ),
     acceptChallenge: (playerId, challengeId) =>
       send(
         "post",
