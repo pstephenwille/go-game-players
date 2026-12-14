@@ -3,7 +3,11 @@ import type { Color } from "../../src/challenge.ts";
 import { ChallengeStore } from "../../src/challenge-store.ts";
 import { PlayerNameStore } from "../../src/player-name-store.ts";
 import { assertMatchesContract } from "./players-contract.ts";
-import { connectToDynamoDbLocal, createTable } from "./tables.ts";
+import {
+  connectToDynamoDbLocal,
+  createChallengesTable,
+  createTable,
+} from "./tables.ts";
 
 interface ReplyBody {
   challengeId?: string;
@@ -12,9 +16,11 @@ interface ReplyBody {
   color?: string;
   boardSize?: number;
   creatorPlayerId?: string;
+  createdAt?: string;
   code?: string;
   playerId?: string;
   playerName?: string;
+  challenges?: ReplyBody[];
 }
 
 export interface Reply {
@@ -27,6 +33,7 @@ export interface PlayersApi {
   sendChallengeBody(playerId: string, body: string): Promise<Reply>;
   createChallengeWithoutPlayerId(): Promise<Reply>;
   readChallenge(playerId: string, challengeId: string): Promise<Reply>;
+  listPendingChallenges(playerId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
   choosePlayerName(playerId: string, playerName: unknown): Promise<Reply>;
   sendPlayerNameBody(playerId: string, body: string): Promise<Reply>;
@@ -37,16 +44,30 @@ interface PlayersApiOptions {
   creatorColor?: Color;
 }
 
+export const FIRST_CREATED_AT = "2026-12-14T09:00:00.000Z";
+export const CLOCK_STEP_MILLISECONDS = 60_000;
+
+/** Each reading is a minute after the last, so Challenges created in a row have distinct, known times. */
+function steppingClock(): () => Date {
+  let nextTime = Date.parse(FIRST_CREATED_AT);
+  return () => {
+    const time = new Date(nextTime);
+    nextTime += CLOCK_STEP_MILLISECONDS;
+    return time;
+  };
+}
+
 export async function startPlayersApi({
   creatorColor = "black",
 }: PlayersApiOptions = {}): Promise<PlayersApi> {
   const database = connectToDynamoDbLocal();
-  const challengesTable = await createTable(database, "challengeId");
+  const challengesTable = await createChallengesTable(database);
   const playerNamesTable = await createTable(database, "playerId");
   const app = createApp(
     new ChallengeStore(database, challengesTable),
     new PlayerNameStore(database, playerNamesTable),
     () => creatorColor,
+    steppingClock(),
   );
 
   async function send(
@@ -84,6 +105,8 @@ export async function startPlayersApi({
       send("get", "/challenges/{challengeId}", `/challenges/${challengeId}`, {
         playerId,
       }),
+    listPendingChallenges: (playerId) =>
+      send("get", "/challenges", "/challenges", { playerId }),
     acceptChallenge: (playerId, challengeId) =>
       send(
         "post",

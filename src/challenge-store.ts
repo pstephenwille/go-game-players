@@ -3,12 +3,15 @@ import {
   type DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
+  paginateQuery,
 } from "@aws-sdk/lib-dynamodb";
 import type {
   AcceptedChallenge,
   Challenge,
   PendingChallenge,
 } from "./challenge.ts";
+
+export const BY_CREATOR_INDEX = "ByCreator";
 
 export class ChallengeStore {
   readonly #database: DynamoDBDocumentClient;
@@ -34,6 +37,30 @@ export class ChallengeStore {
       }),
     );
     return Item as Challenge | undefined;
+  }
+
+  /** Reads every page, because the status filter applies after each page is read. */
+  async listPending(creatorPlayerId: string): Promise<PendingChallenge[]> {
+    const pages = paginateQuery(
+      { client: this.#database },
+      {
+        TableName: this.#tableName,
+        IndexName: BY_CREATOR_INDEX,
+        KeyConditionExpression: "creatorPlayerId = :creatorPlayerId",
+        FilterExpression: "#status = :pending",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: {
+          ":creatorPlayerId": creatorPlayerId,
+          ":pending": "pending",
+        },
+        ScanIndexForward: false,
+      },
+    );
+    const pending: PendingChallenge[] = [];
+    for await (const page of pages) {
+      pending.push(...((page.Items ?? []) as PendingChallenge[]));
+    }
+    return pending;
   }
 
   /**

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets one Player start a Game with a friend by sharing a Challenge. Requests, responses and problem codes are those of the Players contract in `@pstephenwille/go-game-domain` 0.14.
+Lets one Player start a Game with a friend by sharing a Challenge. Requests, responses and problem codes are those of the Players contract in `@pstephenwille/go-game-domain` 0.16.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ A Player SHALL be able to create any number of Challenges, each with an id that 
 #### Scenario: Challenge created
 
 - **WHEN** a Player creates a Challenge on Board Size 13
-- **THEN** the response has status 201, the Challenge's id, a status of pending, Board Size 13 and that Player as its creator
+- **THEN** the response has status 201, the Challenge's id, a status of pending, Board Size 13, that Player as its creator and the time it was created
 
 #### Scenario: No usable Board Size
 
@@ -36,7 +36,7 @@ Any signed-in Player SHALL be able to read a pending Challenge, so a friend with
 #### Scenario: Pending Challenge
 
 - **WHEN** any Player reads a pending Challenge
-- **THEN** the response has a status of pending, its Board Size and the Player who created it
+- **THEN** the response has a status of pending, its Board Size, the Player who created it and the time it was created, the same time creating it returned
 
 #### Scenario: Accepted Challenge
 
@@ -105,3 +105,27 @@ When a Challenge is accepted, its two Players SHALL be given opposite Colors, wi
 
 - **WHEN** the random choice gives White to the Player who created the Challenge
 - **THEN** the accepting Player plays Black
+
+### Requirement: List Pending Challenges
+
+A signed-in Player SHALL be able to list the Pending Challenges they created, newest first, each as reading it returns.
+
+#### Scenario: Newest first
+
+- **WHEN** a Player who created three Challenges lists their Pending Challenges
+- **THEN** the response has status 200 and all three, the most recently created first
+
+#### Scenario: Accepted Challenge left out
+
+- **WHEN** a Player lists their Pending Challenges after a friend accepted one of them
+- **THEN** that Challenge is not in the list and the others are
+
+#### Scenario: Other Players' Challenges left out
+
+- **WHEN** a Player lists their Pending Challenges while another Player has Pending Challenges of their own
+- **THEN** none of the other Player's Challenges is in the list
+
+#### Scenario: None pending
+
+- **WHEN** a Player who has created no Challenge, or whose Challenges were all accepted, lists their Pending Challenges
+- **THEN** the response has status 200 and an empty list

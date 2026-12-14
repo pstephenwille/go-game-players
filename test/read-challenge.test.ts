@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import {
   createdChallengeId,
+  FIRST_CREATED_AT,
   type PlayersApi,
   startPlayersApi,
 } from "./support/players-api.ts";
@@ -26,6 +27,7 @@ test("the Player who created a pending Challenge reads it", async () => {
     status: "pending",
     boardSize: 19,
     creatorPlayerId: creator,
+    createdAt: FIRST_CREATED_AT,
   });
 });
 
@@ -40,6 +42,7 @@ test("a friend with the link reads a pending Challenge before accepting", async 
     status: "pending",
     boardSize: 13,
     creatorPlayerId: creator,
+    createdAt: FIRST_CREATED_AT,
   });
 });
 

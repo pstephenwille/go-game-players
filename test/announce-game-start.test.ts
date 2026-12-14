@@ -15,6 +15,7 @@ const pending: PendingChallenge = {
   status: "pending",
   creatorPlayerId: randomUUID(),
   boardSize: 13,
+  createdAt: "2026-12-14T09:00:00.000Z",
 };
 const acceptorPlayerId = randomUUID();
 const accepted: AcceptedChallenge = {

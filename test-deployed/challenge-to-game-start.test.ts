@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { schemaProblems } from "../test/support/players-contract.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
@@ -25,6 +26,7 @@ interface ReplyBody {
   challengeId?: string;
   gameId?: string;
   color?: string;
+  challenges?: ReplyBody[];
 }
 
 async function readBody(response: Response): Promise<ReplyBody> {
@@ -42,6 +44,32 @@ function post(path: string, token?: string, body?: object): Promise<Response> {
     headers,
     body: body && JSON.stringify(body),
   });
+}
+
+function get(path: string, token: string): Promise<Response> {
+  return fetch(deployment.apiUrl + path, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+const LISTING_ATTEMPTS = 10;
+const LISTING_POLL_MILLISECONDS = 500;
+
+/** The list reads an index that trails each write by a moment, so a just-created Challenge may need a retry. */
+async function waitForListedChallenge(
+  token: string,
+  challengeId: string,
+): Promise<ReplyBody> {
+  for (let attempt = 0; attempt < LISTING_ATTEMPTS; attempt += 1) {
+    const response = await get("/challenges", token);
+    expect(response.status).toBe(200);
+    const body = await readBody(response);
+    if (body.challenges?.some((listed) => listed.challengeId === challengeId)) {
+      return body;
+    }
+    await wait(LISTING_POLL_MILLISECONDS);
+  }
+  throw new Error(`Challenge ${challengeId} never appeared in the list`);
 }
 
 function playerIdIn(identityToken: string): string {
@@ -93,4 +121,18 @@ test("accepting a Challenge announces its Game to other services", async () => {
     [creatorSeat]: playerIdIn(creator.identityToken),
     boardSize: BOARD_SIZE,
   });
+});
+
+test("a Player lists the Challenge they just created", async () => {
+  const created = await post("/challenges", creator.identityToken, {
+    boardSize: BOARD_SIZE,
+  });
+  const { challengeId = "" } = await readBody(created);
+
+  const listed = await waitForListedChallenge(
+    creator.identityToken,
+    challengeId,
+  );
+
+  expect(schemaProblems("pending-challenges.schema.json", listed)).toBe("");
 });

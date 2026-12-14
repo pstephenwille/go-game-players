@@ -40,8 +40,15 @@ export default $config({
       primaryIndex: { hashKey: "cognitoUserId" },
     });
     const challengesTable = new sst.aws.Dynamo("Challenges", {
-      fields: { challengeId: "string" },
+      fields: {
+        challengeId: "string",
+        creatorPlayerId: "string",
+        createdAt: "string",
+      },
       primaryIndex: { hashKey: "challengeId" },
+      globalIndexes: {
+        ByCreator: { hashKey: "creatorPlayerId", rangeKey: "createdAt" },
+      },
       stream: "new-and-old-images",
     });
     const playerNamesTable = new sst.aws.Dynamo("PlayerNames", {
@@ -97,6 +104,10 @@ export default $config({
         {
           actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
           resources: [challengesTable.arn, playerNamesTable.arn],
+        },
+        {
+          actions: ["dynamodb:Query"],
+          resources: [$interpolate`${challengesTable.arn}/index/ByCreator`],
         },
       ],
     });

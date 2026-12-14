@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
-import { createdChallengeId, startPlayersApi } from "./support/players-api.ts";
+import {
+  createdChallengeId,
+  FIRST_CREATED_AT,
+  startPlayersApi,
+} from "./support/players-api.ts";
 
 test("a Player creates a pending Challenge on the Board Size they choose", async () => {
   const api = await startPlayersApi();
@@ -14,6 +18,7 @@ test("a Player creates a pending Challenge on the Board Size they choose", async
     status: "pending",
     boardSize: 13,
     creatorPlayerId: playerId,
+    createdAt: FIRST_CREATED_AT,
   });
 });
 
