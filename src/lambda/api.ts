@@ -17,5 +17,5 @@ const playerNames = new PlayerNameStore(
 );
 
 export const handler = handle(
-  createApp(challenges, playerNames, chooseColorAtRandom),
+  createApp(challenges, playerNames, chooseColorAtRandom, () => new Date()),
 );

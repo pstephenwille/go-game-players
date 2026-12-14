@@ -26,8 +26,8 @@ function mayRead(challenge: Challenge, playerId: string): boolean {
 function describeChallenge(challenge: Challenge, playerId: string) {
   const { challengeId, status, boardSize } = challenge;
   if (status === "pending") {
-    const { creatorPlayerId } = challenge;
-    return { challengeId, status, boardSize, creatorPlayerId };
+    const { creatorPlayerId, createdAt } = challenge;
+    return { challengeId, status, boardSize, creatorPlayerId, createdAt };
   }
   const color: Color = playerId === challenge.blackPlayerId ? "black" : "white";
   return { challengeId, status, boardSize, gameId: challenge.gameId, color };
@@ -37,6 +37,7 @@ export function createApp(
   challenges: ChallengeStore,
   playerNames: PlayerNameStore,
   chooseCreatorColor: () => Color,
+  now: () => Date,
 ) {
   const app = new Hono<Environment>();
 
@@ -54,9 +55,20 @@ export function createApp(
       status: "pending",
       creatorPlayerId: playerId,
       boardSize: readBoardSize(await context.req.text()),
+      createdAt: now().toISOString(),
     };
     await challenges.add(challenge);
     return context.json(describeChallenge(challenge, playerId), 201);
+  });
+
+  app.get("/challenges", async (context) => {
+    const playerId = context.get("playerId");
+    const pending = await challenges.listPending(playerId);
+    return context.json({
+      challenges: pending.map((challenge) =>
+        describeChallenge(challenge, playerId),
+      ),
+    });
   });
 
   app.get("/challenges/:challengeId", async (context) => {

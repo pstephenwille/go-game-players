@@ -7,6 +7,7 @@ export interface PendingChallenge {
   status: "pending";
   creatorPlayerId: string;
   boardSize: BoardSize;
+  createdAt: string;
 }
 
 export interface AcceptedChallenge {
