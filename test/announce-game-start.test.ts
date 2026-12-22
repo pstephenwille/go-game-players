@@ -25,6 +25,7 @@ const accepted: AcceptedChallenge = {
   gameId: randomUUID(),
   blackPlayerId: pending.creatorPlayerId,
   whitePlayerId: acceptorPlayerId,
+  gameStartedAt: "2026-12-14T09:05:00.000Z",
 };
 
 let eventBus: FakeEventBus;
@@ -65,7 +66,7 @@ const cancellation: DynamoDBRecord = {
   dynamodb: { OldImage: image(pending) },
 };
 
-test("an accepted Challenge announces its Game on its Board Size", async () => {
+test("an accepted Challenge announces its Game on its Board Size, started when the Challenge was accepted", async () => {
   await announce(acceptance);
 
   expect(eventBus.sentEvents).toHaveLength(1);
@@ -83,6 +84,7 @@ test("an accepted Challenge announces its Game on its Board Size", async () => {
     blackPlayerId: accepted.blackPlayerId,
     whitePlayerId: accepted.whitePlayerId,
     boardSize: 13,
+    startedAt: accepted.gameStartedAt,
   });
 });
 

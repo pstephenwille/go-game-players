@@ -29,6 +29,7 @@ function describeGameStart(challenge: AcceptedChallenge) {
     blackPlayerId: challenge.blackPlayerId,
     whitePlayerId: challenge.whitePlayerId,
     boardSize: challenge.boardSize,
+    startedAt: challenge.gameStartedAt,
   };
 }
 

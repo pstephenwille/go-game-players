@@ -195,8 +195,8 @@ importers:
         specifier: 2.6.10
         version: 2.6.10
       '@pstephenwille/go-game-domain':
-        specifier: 0.16.1
-        version: 0.16.1
+        specifier: 0.20.0
+        version: 0.20.0
       '@types/aws-lambda':
         specifier: 8.10.164
         version: 8.10.164
@@ -483,8 +483,8 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@pstephenwille/go-game-domain@0.16.1':
-    resolution: {integrity: sha512-Zb8sax5tl7izAXnYyss+Px38k4WVkK2SS0oV2+9ZkfQliDkn219w5NV/Ezor+uhq0TypYv31nbhHrqUu71+GGQ==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.16.1/16a8d802c94bc48af586528079045b8323b9ca72}
+  '@pstephenwille/go-game-domain@0.20.0':
+    resolution: {integrity: sha512-I47yM7QKgcmyfyXfQm1KePR67/BrW03qBaOjsWMo+rKxaLZMYMD1YXRNmThcEp4OT0+h3spQ1xtu0bdz5Or2Mg==, tarball: https://npm.pkg.github.com/download/@pstephenwille/go-game-domain/0.20.0/45506ebf6ddc7788afb33f83e6a74101d7d6eda4}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -2002,7 +2002,7 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@pstephenwille/go-game-domain@0.16.1': {}
+  '@pstephenwille/go-game-domain@0.20.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
