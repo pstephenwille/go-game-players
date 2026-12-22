@@ -19,6 +19,7 @@ export interface AcceptedChallenge {
   gameId: string;
   blackPlayerId: string;
   whitePlayerId: string;
+  gameStartedAt: string;
 }
 
 export type Challenge = PendingChallenge | AcceptedChallenge;

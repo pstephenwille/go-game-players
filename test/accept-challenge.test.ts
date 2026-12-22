@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
 import {
+  CLOCK_STEP_MILLISECONDS,
   createdChallengeId,
+  FIRST_CREATED_AT,
   type PlayersApi,
   startPlayersApi,
 } from "./support/players-api.ts";
@@ -30,6 +32,27 @@ test("the first other Player to accept joins a new Game", async () => {
     gameId: expect.any(String),
     color: "white",
   });
+});
+
+test("accepting records that the Game started then", async () => {
+  await api.acceptChallenge(friend, challengeId);
+
+  const acceptedOneClockStepAfterCreation = new Date(
+    Date.parse(FIRST_CREATED_AT) + CLOCK_STEP_MILLISECONDS,
+  ).toISOString();
+  expect(await api.readStoredChallenge(challengeId)).toMatchObject({
+    status: "accepted",
+    gameStartedAt: acceptedOneClockStepAfterCreation,
+  });
+});
+
+test("accepting again keeps the time the Game started", async () => {
+  await api.acceptChallenge(friend, challengeId);
+  const firstAcceptance = await api.readStoredChallenge(challengeId);
+
+  await api.acceptChallenge(friend, challengeId);
+
+  expect(await api.readStoredChallenge(challengeId)).toEqual(firstAcceptance);
 });
 
 test("accepting again gives the same Game and Color", async () => {

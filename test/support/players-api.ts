@@ -1,5 +1,5 @@
 import { createApp } from "../../src/app.ts";
-import type { Color } from "../../src/challenge.ts";
+import type { Challenge, Color } from "../../src/challenge.ts";
 import { ChallengeStore } from "../../src/challenge-store.ts";
 import { PlayerNameStore } from "../../src/player-name-store.ts";
 import { assertMatchesContract } from "./players-contract.ts";
@@ -39,6 +39,7 @@ export interface PlayersApi {
   choosePlayerName(playerId: string, playerName: unknown): Promise<Reply>;
   sendPlayerNameBody(playerId: string, body: string): Promise<Reply>;
   readPlayer(readerPlayerId: string, playerId: string): Promise<Reply>;
+  readStoredChallenge(challengeId: string): Promise<Challenge | undefined>;
 }
 
 interface PlayersApiOptions {
@@ -64,8 +65,9 @@ export async function startPlayersApi({
   const database = connectToDynamoDbLocal();
   const challengesTable = await createChallengesTable(database);
   const playerNamesTable = await createTable(database, "playerId");
+  const challenges = new ChallengeStore(database, challengesTable);
   const app = createApp(
-    new ChallengeStore(database, challengesTable),
+    challenges,
     new PlayerNameStore(database, playerNamesTable),
     () => creatorColor,
     steppingClock(),
@@ -91,6 +93,7 @@ export async function startPlayersApi({
   }
 
   return {
+    readStoredChallenge: (challengeId) => challenges.find(challengeId),
     createChallenge: (playerId, request) =>
       send(
         "post",

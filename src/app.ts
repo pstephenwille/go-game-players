@@ -98,6 +98,7 @@ export function createApp(
       context.req.param("challengeId"),
       playerId,
       chooseCreatorColor,
+      now,
     );
     return context.json(describeChallenge(accepted, playerId));
   });

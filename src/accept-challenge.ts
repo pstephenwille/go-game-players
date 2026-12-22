@@ -12,6 +12,7 @@ export async function acceptChallenge(
   challengeId: string,
   playerId: string,
   chooseCreatorColor: () => Color,
+  now: () => Date,
 ): Promise<AcceptedChallenge> {
   const challenge = await challenges.find(challengeId);
   if (!challenge) throw new PlayersProblem("challenge-not-found");
@@ -23,7 +24,7 @@ export async function acceptChallenge(
     challenge.status === "accepted"
       ? challenge
       : await challenges.acceptIfPending(
-          startGame(challenge, playerId, chooseCreatorColor()),
+          startGame(challenge, playerId, chooseCreatorColor(), now()),
         );
   if (!accepted) throw new PlayersProblem("challenge-not-found");
   if (accepted.acceptorPlayerId !== playerId) {
@@ -36,6 +37,7 @@ function startGame(
   { challengeId, creatorPlayerId, boardSize }: PendingChallenge,
   acceptorPlayerId: string,
   creatorColor: Color,
+  gameStartedAt: Date,
 ): AcceptedChallenge {
   const [blackPlayerId, whitePlayerId] =
     creatorColor === "black"
@@ -50,5 +52,6 @@ function startGame(
     gameId: randomUUID(),
     blackPlayerId,
     whitePlayerId,
+    gameStartedAt: gameStartedAt.toISOString(),
   };
 }
