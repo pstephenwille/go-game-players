@@ -7,16 +7,21 @@ const PROBLEMS = {
   unauthenticated: { status: 401, title: "Sign in as a Player" },
   "not-your-challenge": {
     status: 403,
-    title: "You are not one of this Challenge's Players",
+    title: "This Challenge is not yours",
   },
+  "not-your-game": {
+    status: 403,
+    title: "You are not one of this Game's Players",
+  },
+  "game-not-found": { status: 404, title: "No such Game" },
   "challenge-not-found": { status: 404, title: "No such Challenge" },
   "challenge-already-accepted": {
     status: 409,
-    title: "Another Player already accepted this Challenge",
+    title: "This Challenge was already accepted",
   },
   "own-challenge": {
     status: 409,
-    title: "You cannot accept your own Challenge",
+    title: "You cannot answer your own Challenge",
   },
 } as const;
 

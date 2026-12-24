@@ -27,6 +27,7 @@ interface ReplyBody {
   gameId?: string;
   color?: string;
   challenges?: ReplyBody[];
+  rematches?: { endedGameId: string }[];
 }
 
 async function readBody(response: Response): Promise<ReplyBody> {
@@ -156,4 +157,87 @@ test("a Player cancels a Challenge they created, which is then not found", async
   const read = await get(`/challenges/${challengeId}`, creator.identityToken);
   expect(read.status).toBe(404);
   expect(await read.json()).toMatchObject({ code: "challenge-not-found" });
+});
+
+/** Finding the Game reads an index that trails the acceptance by a moment, so the offer may need a retry. */
+async function offerRematchOnceFound(
+  endedGameId: string,
+  token: string,
+): Promise<Response> {
+  for (let attempt = 0; attempt < LISTING_ATTEMPTS; attempt += 1) {
+    const offer = await post(`/games/${endedGameId}/rematch`, token);
+    if (offer.status !== 404) return offer;
+    await wait(LISTING_POLL_MILLISECONDS);
+  }
+  throw new Error(`Game ${endedGameId} never became ready for a Rematch`);
+}
+
+/** The list reads an index that trails each write by a moment. */
+async function waitForListedRematch(
+  token: string,
+  endedGameId: string,
+): Promise<ReplyBody> {
+  for (let attempt = 0; attempt < LISTING_ATTEMPTS; attempt += 1) {
+    const body = await readBody(await get("/rematches", token));
+    if (body.rematches?.some((listed) => listed.endedGameId === endedGameId)) {
+      return body;
+    }
+    await wait(LISTING_POLL_MILLISECONDS);
+  }
+  throw new Error(`The Rematch of Game ${endedGameId} was never listed`);
+}
+
+test("a friend finds a Rematch in their list, and accepting it announces a new Game", async () => {
+  const created = await post("/challenges", creator.identityToken, {
+    boardSize: BOARD_SIZE,
+  });
+  const { challengeId } = await readBody(created);
+  const firstAcceptance = await post(
+    `/challenges/${challengeId}/acceptance`,
+    friend.identityToken,
+  );
+  const { gameId: endedGameId = "" } = await readBody(firstAcceptance);
+
+  const offer = await offerRematchOnceFound(endedGameId, creator.identityToken);
+  expect(offer.status).toBe(201);
+  const listed = await waitForListedRematch(friend.identityToken, endedGameId);
+  expect(schemaProblems("pending-rematches.schema.json", listed)).toBe("");
+
+  const acceptance = await post(
+    `/games/${endedGameId}/rematch/acceptance`,
+    friend.identityToken,
+  );
+  expect(acceptance.status).toBe(200);
+  const { gameId = "" } = await readBody(acceptance);
+  const event = await waitForGameStart(deployment.deliveredEventsUrl, gameId);
+  expect(event.detail).toMatchObject({ gameId, boardSize: BOARD_SIZE });
+});
+
+test("a friend declines a Rematch, and its creator cancels the next one", async () => {
+  const created = await post("/challenges", creator.identityToken, {
+    boardSize: BOARD_SIZE,
+  });
+  const { challengeId } = await readBody(created);
+  const acceptance = await post(
+    `/challenges/${challengeId}/acceptance`,
+    friend.identityToken,
+  );
+  const { gameId: endedGameId = "" } = await readBody(acceptance);
+  await offerRematchOnceFound(endedGameId, creator.identityToken);
+
+  const decline = await post(
+    `/games/${endedGameId}/rematch/decline`,
+    friend.identityToken,
+  );
+  expect(decline.status).toBe(200);
+
+  await post(`/games/${endedGameId}/rematch`, creator.identityToken);
+  const cancellation = await fetch(
+    `${deployment.apiUrl}/games/${endedGameId}/rematch`,
+    {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${creator.identityToken}` },
+    },
+  );
+  expect(cancellation.status).toBe(204);
 });

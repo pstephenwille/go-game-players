@@ -7,6 +7,11 @@ import type {
 import type { ChallengeStore } from "./challenge-store.ts";
 import { PlayersProblem } from "./players-problem.ts";
 
+type ChallengeToAccept = Pick<
+  PendingChallenge,
+  "challengeId" | "creatorPlayerId" | "boardSize"
+>;
+
 export async function acceptChallenge(
   challenges: ChallengeStore,
   challengeId: string,
@@ -33,8 +38,8 @@ export async function acceptChallenge(
   return accepted;
 }
 
-function startGame(
-  { challengeId, creatorPlayerId, boardSize }: PendingChallenge,
+export function startGame(
+  { challengeId, creatorPlayerId, boardSize }: ChallengeToAccept,
   acceptorPlayerId: string,
   creatorColor: Color,
   gameStartedAt: Date,

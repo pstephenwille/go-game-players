@@ -53,6 +53,10 @@ const acceptance: DynamoDBRecord = {
   eventName: "MODIFY",
   dynamodb: { OldImage: image(pending), NewImage: image(accepted) },
 };
+const rematchAcceptance: DynamoDBRecord = {
+  eventName: "INSERT",
+  dynamodb: { NewImage: image(accepted) },
+};
 const laterEdit: DynamoDBRecord = {
   eventName: "MODIFY",
   dynamodb: { OldImage: image(accepted), NewImage: image(accepted) },
@@ -86,6 +90,14 @@ test("an accepted Challenge announces its Game on its Board Size, started when t
     boardSize: 13,
     startedAt: accepted.gameStartedAt,
   });
+});
+
+test("an accepted Rematch, stored as a Challenge that is accepted from the start, announces its Game", async () => {
+  await announce(rematchAcceptance);
+
+  expect(
+    eventBus.sentEvents.map(({ Detail }) => JSON.parse(Detail).gameId),
+  ).toEqual([accepted.gameId]);
 });
 
 test.each([

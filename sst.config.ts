@@ -44,12 +44,27 @@ export default $config({
         challengeId: "string",
         creatorPlayerId: "string",
         createdAt: "string",
+        gameId: "string",
       },
       primaryIndex: { hashKey: "challengeId" },
       globalIndexes: {
         ByCreator: { hashKey: "creatorPlayerId", rangeKey: "createdAt" },
+        ByGame: { hashKey: "gameId" },
       },
       stream: "new-and-old-images",
+    });
+    const rematchesTable = new sst.aws.Dynamo("Rematches", {
+      fields: {
+        endedGameId: "string",
+        creatorPlayerId: "string",
+        opponentPlayerId: "string",
+        createdAt: "string",
+      },
+      primaryIndex: { hashKey: "endedGameId" },
+      globalIndexes: {
+        ByCreator: { hashKey: "creatorPlayerId", rangeKey: "createdAt" },
+        ByOpponent: { hashKey: "opponentPlayerId", rangeKey: "createdAt" },
+      },
     });
     const playerNamesTable = new sst.aws.Dynamo("PlayerNames", {
       fields: { playerId: "string" },
@@ -98,20 +113,28 @@ export default $config({
       handler: "src/lambda/api.handler",
       environment: {
         CHALLENGES_TABLE: challengesTable.name,
+        REMATCHES_TABLE: rematchesTable.name,
         PLAYER_NAMES_TABLE: playerNamesTable.name,
       },
       permissions: [
         {
           actions: ["dynamodb:GetItem", "dynamodb:PutItem"],
-          resources: [challengesTable.arn, playerNamesTable.arn],
+          resources: [
+            challengesTable.arn,
+            rematchesTable.arn,
+            playerNamesTable.arn,
+          ],
         },
         {
           actions: ["dynamodb:DeleteItem"],
-          resources: [challengesTable.arn],
+          resources: [challengesTable.arn, rematchesTable.arn],
         },
         {
           actions: ["dynamodb:Query"],
-          resources: [$interpolate`${challengesTable.arn}/index/ByCreator`],
+          resources: [
+            $interpolate`${challengesTable.arn}/index/*`,
+            $interpolate`${rematchesTable.arn}/index/*`,
+          ],
         },
       ],
     });

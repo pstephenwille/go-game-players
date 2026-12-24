@@ -5,6 +5,7 @@ import {
   GetCommand,
   PutCommand,
   paginateQuery,
+  QueryCommand,
 } from "@aws-sdk/lib-dynamodb";
 import type {
   AcceptedChallenge,
@@ -13,6 +14,7 @@ import type {
 } from "./challenge.ts";
 
 export const BY_CREATOR_INDEX = "ByCreator";
+export const BY_GAME_INDEX = "ByGame";
 
 export class ChallengeStore {
   readonly #database: DynamoDBDocumentClient;
@@ -38,6 +40,19 @@ export class ChallengeStore {
       }),
     );
     return Item as Challenge | undefined;
+  }
+
+  /** Finds the accepted Challenge that started the Game, which records who plays in it. */
+  async findByGame(gameId: string): Promise<AcceptedChallenge | undefined> {
+    const { Items = [] } = await this.#database.send(
+      new QueryCommand({
+        TableName: this.#tableName,
+        IndexName: BY_GAME_INDEX,
+        KeyConditionExpression: "gameId = :gameId",
+        ExpressionAttributeValues: { ":gameId": gameId },
+      }),
+    );
+    return Items[0] as AcceptedChallenge | undefined;
   }
 
   /** Returns false when the Challenge was no longer pending, because an acceptance or another cancel got there first. */
