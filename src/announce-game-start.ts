@@ -1,13 +1,20 @@
-import {
-  type EventBridgeClient,
-  PutEventsCommand,
-} from "@aws-sdk/client-eventbridge";
 import { unmarshall } from "@aws-sdk/util-dynamodb";
 import type { DynamoDBRecord, DynamoDBStreamEvent } from "aws-lambda";
+import type { BoardSize } from "./board-size.ts";
 import type { AcceptedChallenge, Challenge } from "./challenge.ts";
+import type { PlayerNameStore } from "./player-name-store.ts";
+import type { PublishEvent } from "./publish-event.ts";
 
-const EVENT_SOURCE = "go-game.players";
-const GAME_STARTED = "GameStarted";
+interface GameStarted {
+  type: "GameStarted";
+  gameId: string;
+  blackPlayerId: string;
+  whitePlayerId: string;
+  blackPlayerName?: string;
+  whitePlayerName?: string;
+  boardSize: BoardSize;
+  startedAt: string;
+}
 
 type StreamImage = NonNullable<DynamoDBRecord["dynamodb"]>["NewImage"];
 
@@ -22,39 +29,27 @@ function newlyAccepted(record: DynamoDBRecord): AcceptedChallenge | undefined {
   return after?.status === "accepted" ? after : undefined;
 }
 
-function describeGameStart(challenge: AcceptedChallenge) {
-  return {
-    type: GAME_STARTED,
-    gameId: challenge.gameId,
-    blackPlayerId: challenge.blackPlayerId,
-    whitePlayerId: challenge.whitePlayerId,
-    boardSize: challenge.boardSize,
-    startedAt: challenge.gameStartedAt,
-  };
-}
-
 export function createGameStartAnnouncer(
-  eventBridge: EventBridgeClient,
-  eventBusName: string,
+  publish: PublishEvent,
+  playerNames: PlayerNameStore,
 ) {
   async function announce(challenge: AcceptedChallenge): Promise<void> {
-    const { FailedEntryCount, Entries } = await eventBridge.send(
-      new PutEventsCommand({
-        Entries: [
-          {
-            EventBusName: eventBusName,
-            Source: EVENT_SOURCE,
-            DetailType: GAME_STARTED,
-            Detail: JSON.stringify(describeGameStart(challenge)),
-          },
-        ],
-      }),
-    );
-    if (FailedEntryCount) {
-      throw new Error(
-        `Could not announce game ${challenge.gameId}: ${Entries?.[0]?.ErrorCode}`,
-      );
-    }
+    const { gameId, blackPlayerId, whitePlayerId, boardSize } = challenge;
+    const [blackPlayerName, whitePlayerName] = await Promise.all([
+      playerNames.find(blackPlayerId),
+      playerNames.find(whitePlayerId),
+    ]);
+    const gameStarted: GameStarted = {
+      type: "GameStarted",
+      gameId,
+      blackPlayerId,
+      whitePlayerId,
+      blackPlayerName,
+      whitePlayerName,
+      boardSize,
+      startedAt: challenge.gameStartedAt,
+    };
+    await publish(gameStarted);
   }
 
   return async ({ Records }: DynamoDBStreamEvent): Promise<void> => {

@@ -15,6 +15,11 @@ Accepting a Challenge SHALL cause a `GameStarted` event that matches the Players
 - **WHEN** a Challenge is accepted
 - **THEN** a subscriber receives an event with the Game id, the Player id for each Color and the Challenge's Board Size
 
+#### Scenario: Player Names
+
+- **WHEN** a Challenge is accepted
+- **THEN** the event carries the Player Name of each Player who has one, and none for a Player who doesn't
+
 #### Scenario: Nothing to announce
 
 - **WHEN** a Challenge is created, its acceptance is repeated or an acceptance is rejected

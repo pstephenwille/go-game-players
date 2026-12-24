@@ -65,6 +65,7 @@ export default $config({
         ByCreator: { hashKey: "creatorPlayerId", rangeKey: "createdAt" },
         ByOpponent: { hashKey: "opponentPlayerId", rangeKey: "createdAt" },
       },
+      stream: "new-and-old-images",
     });
     const playerNamesTable = new sst.aws.Dynamo("PlayerNames", {
       fields: { playerId: "string" },
@@ -145,34 +146,54 @@ export default $config({
     }
 
     const failedEvents = new sst.aws.Bucket("FailedEvents");
-    const announceGames = new sst.aws.Function("AnnounceGames", {
-      ...FUNCTION_DEFAULTS,
-      handler: "src/lambda/announce-game-start.handler",
-      environment: { EVENT_BUS_NAME: eventBus.name },
-      permissions: [
-        { actions: ["events:PutEvents"], resources: [eventBus.arn] },
-        {
-          actions: [
-            "dynamodb:DescribeStream",
-            "dynamodb:GetRecords",
-            "dynamodb:GetShardIterator",
-            "dynamodb:ListStreams",
-          ],
-          resources: [challengesTable.nodes.table.streamArn],
-        },
-        {
-          actions: ["s3:PutObject", "s3:ListBucket"],
-          resources: [failedEvents.arn, $interpolate`${failedEvents.arn}/*`],
-        },
-      ],
-    });
-    new aws.lambda.EventSourceMapping("AcceptedChallenges", {
-      eventSourceArn: challengesTable.nodes.table.streamArn,
-      functionName: announceGames.name,
+    const announcerEnvironment = {
+      EVENT_BUS_NAME: eventBus.name,
+      PLAYER_NAMES_TABLE: playerNamesTable.name,
+    };
+    const announceChangesTo = (table: sst.aws.Dynamo) => [
+      { actions: ["events:PutEvents"], resources: [eventBus.arn] },
+      { actions: ["dynamodb:GetItem"], resources: [playerNamesTable.arn] },
+      {
+        actions: [
+          "dynamodb:DescribeStream",
+          "dynamodb:GetRecords",
+          "dynamodb:GetShardIterator",
+          "dynamodb:ListStreams",
+        ],
+        resources: [table.nodes.table.streamArn],
+      },
+      {
+        actions: ["s3:PutObject", "s3:ListBucket"],
+        resources: [failedEvents.arn, $interpolate`${failedEvents.arn}/*`],
+      },
+    ];
+    const announcementDelivery = {
       startingPosition: "TRIM_HORIZON",
       batchSize: 1,
       maximumRecordAgeInSeconds: OLDEST_EVENT_TO_RETRY_SECONDS,
       destinationConfig: { onFailure: { destinationArn: failedEvents.arn } },
+    };
+    const announceGames = new sst.aws.Function("AnnounceGames", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/announce-game-start.handler",
+      environment: announcerEnvironment,
+      permissions: announceChangesTo(challengesTable),
+    });
+    new aws.lambda.EventSourceMapping("AcceptedChallenges", {
+      ...announcementDelivery,
+      eventSourceArn: challengesTable.nodes.table.streamArn,
+      functionName: announceGames.name,
+    });
+    const announceRematches = new sst.aws.Function("AnnounceRematches", {
+      ...FUNCTION_DEFAULTS,
+      handler: "src/lambda/announce-rematch.handler",
+      environment: announcerEnvironment,
+      permissions: announceChangesTo(rematchesTable),
+    });
+    new aws.lambda.EventSourceMapping("OfferedAndAnsweredRematches", {
+      ...announcementDelivery,
+      eventSourceArn: rematchesTable.nodes.table.streamArn,
+      functionName: announceRematches.name,
     });
 
     const deliveredEvents = new sst.aws.Queue("DeliveredEvents", {
