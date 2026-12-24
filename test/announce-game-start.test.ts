@@ -2,11 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { AttributeValue } from "@aws-sdk/client-dynamodb";
 import { marshall } from "@aws-sdk/util-dynamodb";
 import type { DynamoDBRecord } from "aws-lambda";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createGameStartAnnouncer } from "../src/announce-game-start.ts";
 import type { AcceptedChallenge, PendingChallenge } from "../src/challenge.ts";
+import { PlayerNameStore } from "../src/player-name-store.ts";
+import { createEventPublisher } from "../src/publish-event.ts";
 import { type FakeEventBus, startFakeEventBus } from "./support/event-bus.ts";
 import { schemaProblems } from "./support/players-contract.ts";
+import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
 const EVENT_BUS_NAME = "players-events";
 
@@ -29,11 +32,20 @@ const accepted: AcceptedChallenge = {
 };
 
 let eventBus: FakeEventBus;
+let playerNames: PlayerNameStore;
 let announce: (record: DynamoDBRecord) => Promise<void>;
 
 beforeEach(async () => {
   eventBus = await startFakeEventBus();
-  const announcer = createGameStartAnnouncer(eventBus.client, EVENT_BUS_NAME);
+  const database = connectToDynamoDbLocal();
+  playerNames = new PlayerNameStore(
+    database,
+    await createTable(database, "playerId"),
+  );
+  const announcer = createGameStartAnnouncer(
+    createEventPublisher(eventBus.client, EVENT_BUS_NAME),
+    playerNames,
+  );
   announce = (record) => announcer({ Records: [record] });
 });
 
@@ -115,4 +127,30 @@ test("a rejected event fails, so that the stream retries it", async () => {
   eventBus.rejectEvents();
 
   await expect(announce(acceptance)).rejects.toThrow(/ThrottlingException/);
+});
+
+describe("An accepted Challenge announces its Game with the Player Names", () => {
+  test("of both Players, when both have one", async () => {
+    await playerNames.set(accepted.blackPlayerId, "Ana.Torres");
+    await playerNames.set(accepted.whitePlayerId, "Ben.Okafor");
+
+    await announce(acceptance);
+
+    const detail = JSON.parse(eventBus.sentEvents[0].Detail);
+    expect(detail).toMatchObject({
+      blackPlayerName: "Ana.Torres",
+      whitePlayerName: "Ben.Okafor",
+    });
+    expect(schemaProblems("game-started.schema.json", detail)).toBe("");
+  });
+
+  test("of only the Player who has one", async () => {
+    await playerNames.set(accepted.whitePlayerId, "Ben.Okafor");
+
+    await announce(acceptance);
+
+    const detail = JSON.parse(eventBus.sentEvents[0].Detail);
+    expect(detail.whitePlayerName).toBe("Ben.Okafor");
+    expect(detail).not.toHaveProperty("blackPlayerName");
+  });
 });

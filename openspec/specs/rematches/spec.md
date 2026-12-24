@@ -105,3 +105,27 @@ A Player SHALL be able to list every waiting Rematch they offered or were offere
 
 - **WHEN** a Rematch is accepted, declined or canceled
 - **THEN** neither Player's list has it
+
+### Requirement: Announce offers and answers
+
+Offering, accepting or declining a Rematch SHALL cause an event that matches the Players contract, at least once, so that Gameplay can notify the other Player without calling Players.
+
+#### Scenario: Offer announced
+
+- **WHEN** a Player offers a Rematch
+- **THEN** a subscriber receives `RematchOffered` with the ended Game's id, both Players' ids and the creator's Player Name, if they have one
+
+#### Scenario: Acceptance announced
+
+- **WHEN** the Opponent accepts a Rematch
+- **THEN** a subscriber receives `RematchAccepted` with the new Game's id and the Opponent's Player Name, if they have one
+
+#### Scenario: Decline announced
+
+- **WHEN** the Opponent declines a Rematch
+- **THEN** a subscriber receives `RematchDeclined` with the Opponent's Player Name, if they have one
+
+#### Scenario: Cancel not announced
+
+- **WHEN** a Player cancels a Rematch
+- **THEN** nothing is announced

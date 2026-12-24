@@ -2,13 +2,15 @@ import { setTimeout as wait } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { schemaProblems } from "../test/support/players-contract.ts";
 import { type SignedInAccount, TemporaryAccounts } from "./accounts.ts";
-import { waitForGameStart } from "./delivered-events.ts";
+import { waitForGameStart, waitForRematchEvent } from "./delivered-events.ts";
 import { type Deployment, findDeployment } from "./deployment.ts";
 
 let deployment: Deployment;
 let accounts: TemporaryAccounts;
 let creator: SignedInAccount;
 let friend: SignedInAccount;
+const CREATOR_NAME = "Ana.Torres";
+const FRIEND_NAME = "Ben.Okafor";
 
 beforeAll(async () => {
   deployment = await findDeployment();
@@ -18,6 +20,8 @@ beforeAll(async () => {
   );
   creator = await accounts.create();
   friend = await accounts.create();
+  await choosePlayerName(CREATOR_NAME, creator.identityToken);
+  await choosePlayerName(FRIEND_NAME, friend.identityToken);
 });
 
 afterAll(() => accounts?.deleteAll());
@@ -45,6 +49,18 @@ function post(path: string, token?: string, body?: object): Promise<Response> {
     headers,
     body: body && JSON.stringify(body),
   });
+}
+
+async function choosePlayerName(
+  playerName: string,
+  token: string,
+): Promise<void> {
+  const response = await fetch(`${deployment.apiUrl}/player-name`, {
+    method: "PUT",
+    headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify({ playerName }),
+  });
+  if (!response.ok) throw new Error(`Players answered ${response.status}`);
 }
 
 function cancel(challengeId: string, token: string): Promise<Response> {
@@ -127,6 +143,8 @@ test("accepting a Challenge announces its Game to other services", async () => {
     gameId,
     [friendSeat]: playerIdIn(friend.identityToken),
     [creatorSeat]: playerIdIn(creator.identityToken),
+    blackPlayerName: color === "black" ? FRIEND_NAME : CREATOR_NAME,
+    whitePlayerName: color === "black" ? CREATOR_NAME : FRIEND_NAME,
     boardSize: BOARD_SIZE,
   });
 });
@@ -187,7 +205,7 @@ async function waitForListedRematch(
   throw new Error(`The Rematch of Game ${endedGameId} was never listed`);
 }
 
-test("a friend finds a Rematch in their list, and accepting it announces a new Game", async () => {
+test("a friend finds a Rematch in their list, and both the offer and its acceptance are announced", async () => {
   const created = await post("/challenges", creator.identityToken, {
     boardSize: BOARD_SIZE,
   });
@@ -200,6 +218,15 @@ test("a friend finds a Rematch in their list, and accepting it announces a new G
 
   const offer = await offerRematchOnceFound(endedGameId, creator.identityToken);
   expect(offer.status).toBe(201);
+  const offered = await waitForRematchEvent(
+    deployment.deliveredEventsUrl,
+    "RematchOffered",
+    endedGameId,
+  );
+  expect(schemaProblems("rematch-offered.schema.json", offered.detail)).toBe(
+    "",
+  );
+  expect(offered.detail).toMatchObject({ creatorPlayerName: CREATOR_NAME });
   const listed = await waitForListedRematch(friend.identityToken, endedGameId);
   expect(schemaProblems("pending-rematches.schema.json", listed)).toBe("");
 
@@ -211,6 +238,18 @@ test("a friend finds a Rematch in their list, and accepting it announces a new G
   const { gameId = "" } = await readBody(acceptance);
   const event = await waitForGameStart(deployment.deliveredEventsUrl, gameId);
   expect(event.detail).toMatchObject({ gameId, boardSize: BOARD_SIZE });
+  const accepted = await waitForRematchEvent(
+    deployment.deliveredEventsUrl,
+    "RematchAccepted",
+    endedGameId,
+  );
+  expect(schemaProblems("rematch-accepted.schema.json", accepted.detail)).toBe(
+    "",
+  );
+  expect(accepted.detail).toMatchObject({
+    gameId,
+    opponentPlayerName: FRIEND_NAME,
+  });
 });
 
 test("a friend declines a Rematch, and its creator cancels the next one", async () => {
@@ -230,6 +269,15 @@ test("a friend declines a Rematch, and its creator cancels the next one", async 
     friend.identityToken,
   );
   expect(decline.status).toBe(200);
+  const declined = await waitForRematchEvent(
+    deployment.deliveredEventsUrl,
+    "RematchDeclined",
+    endedGameId,
+  );
+  expect(schemaProblems("rematch-declined.schema.json", declined.detail)).toBe(
+    "",
+  );
+  expect(declined.detail).toMatchObject({ opponentPlayerName: FRIEND_NAME });
 
   await post(`/games/${endedGameId}/rematch`, creator.identityToken);
   const cancellation = await fetch(
