@@ -9,6 +9,7 @@ import {
 const PLAYERS_TABLE = "go-game-players-dev-PlayersTable-";
 const PLAYER_NAMES_TABLE = "go-game-players-dev-PlayerNamesTable-";
 const CHALLENGES_TABLE = "go-game-players-dev-ChallengesTable-";
+const REMATCHES_TABLE = "go-game-players-dev-RematchesTable-";
 const GAMES_TABLE = "go-game-gameplay-dev-GamesTable-";
 const GAME_CREATION_ATTEMPTS = 60;
 const GAME_CREATION_POLL_MILLISECONDS = 1000;
@@ -58,7 +59,10 @@ async function deleteChallengesOf(playerId: string): Promise<void> {
   );
   for await (const { Items = [] } of challengesOfPlayer) {
     for (const { challengeId, gameId } of Items) {
-      if (gameId) await deleteGame(gameId);
+      if (gameId) {
+        await deleteGame(gameId);
+        await deleteRecord(REMATCHES_TABLE, { endedGameId: gameId });
+      }
       await deleteRecord(CHALLENGES_TABLE, { challengeId });
     }
   }

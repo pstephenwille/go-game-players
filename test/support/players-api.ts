@@ -2,10 +2,12 @@ import { createApp } from "../../src/app.ts";
 import type { Challenge, Color } from "../../src/challenge.ts";
 import { ChallengeStore } from "../../src/challenge-store.ts";
 import { PlayerNameStore } from "../../src/player-name-store.ts";
+import { RematchStore } from "../../src/rematch-store.ts";
 import { assertMatchesContract } from "./players-contract.ts";
 import {
   connectToDynamoDbLocal,
   createChallengesTable,
+  createRematchesTable,
   createTable,
 } from "./tables.ts";
 
@@ -21,6 +23,10 @@ interface ReplyBody {
   playerId?: string;
   playerName?: string;
   challenges?: ReplyBody[];
+  endedGameId?: string;
+  opponentPlayerId?: string;
+  rematch?: ReplyBody;
+  rematches?: ReplyBody[];
 }
 
 export interface Reply {
@@ -36,6 +42,12 @@ export interface PlayersApi {
   listPendingChallenges(playerId: string): Promise<Reply>;
   cancelChallenge(playerId: string, challengeId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
+  offerRematch(playerId: string, endedGameId: string): Promise<Reply>;
+  readLatestRematch(playerId: string, endedGameId: string): Promise<Reply>;
+  acceptRematch(playerId: string, endedGameId: string): Promise<Reply>;
+  declineRematch(playerId: string, endedGameId: string): Promise<Reply>;
+  cancelRematch(playerId: string, endedGameId: string): Promise<Reply>;
+  listPendingRematches(playerId: string): Promise<Reply>;
   choosePlayerName(playerId: string, playerName: unknown): Promise<Reply>;
   sendPlayerNameBody(playerId: string, body: string): Promise<Reply>;
   readPlayer(readerPlayerId: string, playerId: string): Promise<Reply>;
@@ -64,10 +76,12 @@ export async function startPlayersApi({
 }: PlayersApiOptions = {}): Promise<PlayersApi> {
   const database = connectToDynamoDbLocal();
   const challengesTable = await createChallengesTable(database);
+  const rematchesTable = await createRematchesTable(database);
   const playerNamesTable = await createTable(database, "playerId");
   const challenges = new ChallengeStore(database, challengesTable);
   const app = createApp(
     challenges,
+    new RematchStore(database, rematchesTable, challengesTable),
     new PlayerNameStore(database, playerNamesTable),
     () => creatorColor,
     steppingClock(),
@@ -126,6 +140,43 @@ export async function startPlayersApi({
         `/challenges/${challengeId}/acceptance`,
         { playerId },
       ),
+    offerRematch: (playerId, endedGameId) =>
+      send(
+        "post",
+        "/games/{endedGameId}/rematch",
+        `/games/${endedGameId}/rematch`,
+        { playerId },
+      ),
+    readLatestRematch: (playerId, endedGameId) =>
+      send(
+        "get",
+        "/games/{endedGameId}/rematch",
+        `/games/${endedGameId}/rematch`,
+        { playerId },
+      ),
+    acceptRematch: (playerId, endedGameId) =>
+      send(
+        "post",
+        "/games/{endedGameId}/rematch/acceptance",
+        `/games/${endedGameId}/rematch/acceptance`,
+        { playerId },
+      ),
+    declineRematch: (playerId, endedGameId) =>
+      send(
+        "post",
+        "/games/{endedGameId}/rematch/decline",
+        `/games/${endedGameId}/rematch/decline`,
+        { playerId },
+      ),
+    cancelRematch: (playerId, endedGameId) =>
+      send(
+        "delete",
+        "/games/{endedGameId}/rematch",
+        `/games/${endedGameId}/rematch`,
+        { playerId },
+      ),
+    listPendingRematches: (playerId) =>
+      send("get", "/rematches", "/rematches", { playerId }),
     choosePlayerName: (playerId, playerName) =>
       send(
         "put",
@@ -151,4 +202,16 @@ export async function createdChallengeId(
   const { body } = await api.createChallenge(playerId, { boardSize });
   if (!body.challengeId) throw new Error("The Challenge has no id");
   return body.challengeId;
+}
+
+export async function startedGameId(
+  api: PlayersApi,
+  creatorPlayerId: string,
+  friendPlayerId: string,
+  boardSize = 19,
+): Promise<string> {
+  const challengeId = await createdChallengeId(api, creatorPlayerId, boardSize);
+  const { body } = await api.acceptChallenge(friendPlayerId, challengeId);
+  if (!body.gameId) throw new Error("The Challenge started no Game");
+  return body.gameId;
 }
