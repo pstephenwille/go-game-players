@@ -21,5 +21,5 @@ Terms, decisions and contracts come from `@pstephenwille/go-game-domain`. For a 
 
 ## Boundaries
 
-- Requests, responses and events follow the contracts in `node_modules/@pstephenwille/go-game-domain/contracts/players/`. A contract change goes through a pull request to `go-game-domain`, then a version upgrade here.
+- Requests, responses and events follow the contracts in `node_modules/@pstephenwille/go-game-domain/contracts/players/`. A contract change goes through a pull request to `go-game-domain`. Publishing it starts the upgrade here: `upgrade-shared-packages.yml` merges and deploys it if the checks pass, and opens an issue if they don't.
 - Players knows nothing about Moves or the Board. It announces that a Game started, and Gameplay does the rest (ADR 0005).
