@@ -13,6 +13,8 @@ The Players context: who a Player is, and how one challenges another to a Game. 
 
 - Lint and typecheck: `pnpm check`
 - Test: `pnpm test`
+- Mutation check: before pushing a change to `src/`, stage any new files and run `node ../go-game-org-ai/mutation-checks/src/check-changed-mutants-cli.ts`, after `npm ci` in `../go-game-org-ai/mutation-checks`. Leave `DYNAMODB_LOCAL_ENDPOINT` unset, so that each run starts a fresh database. CI runs it too, and blocks the merge if the tests miss a deliberate break in a line you changed. Add a test, or an exception with its reason to `mutation-testing.json` if the break makes no difference (go-game-org-ai ADR 0004).
+- Unfinished work: a skipped test, or a function marked `Unfinished: <url>`, may merge only with the full URL of an open issue in a block comment directly above it. To check, run `node ../go-game-org-ai/mutation-checks/src/check-unfinished-work-cli.ts`.
 - Deploy: merging to `main` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it. It ends with go-game-fe's two-player test, which plays on the deployed site.
 
 ## Domain
