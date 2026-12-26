@@ -5,7 +5,7 @@ const BOARD_SIZES = [9, 13, 19] as const;
 export type BoardSize = (typeof BOARD_SIZES)[number];
 
 function isBoardSize(value: unknown): value is BoardSize {
-  return BOARD_SIZES.some((boardSize) => boardSize === value);
+  return BOARD_SIZES.some((boardSize) => value === boardSize);
 }
 
 function parse(json: string): unknown {
