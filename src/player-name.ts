@@ -9,7 +9,8 @@ function isPlayerName(value: unknown): value is string {
     typeof value === "string" &&
     value.length >= MIN_LENGTH &&
     value.length <= MAX_LENGTH &&
-    WORDS_JOINED_BY_PERIODS.test(value)
+    WORDS_JOINED_BY_PERIODS.test(value) &&
+    !value.startsWith("Admin.")
   );
 }
 
