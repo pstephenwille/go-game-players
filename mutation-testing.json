@@ -1,0 +1,112 @@
+{
+  "exceptions": [
+    {
+      "file": "src/accept-challenge.ts",
+      "line": "challenge.status === \"accepted\"",
+      "mutation": "replace challenge.status === \"accepted\" with false",
+      "reason": "A second check gives the same answer: the database refuses the write because the Challenge is no longer pending, and reading it again finds the acceptance."
+    },
+    {
+      "file": "src/accept-challenge.ts",
+      "line": "challenge.status === \"accepted\"",
+      "mutation": "replace \"accepted\" with \"\"",
+      "reason": "A second check gives the same answer: the database refuses the write because the Challenge is no longer pending, and reading it again finds the acceptance."
+    },
+    {
+      "file": "src/announce-game-start.ts",
+      "line": "const before = readChallenge(record.dynamodb?.OldImage);",
+      "mutation": "replace record.dynamodb?.OldImage with record.dynamodb.OldImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/announce-game-start.ts",
+      "line": "const after = readChallenge(record.dynamodb?.NewImage);",
+      "mutation": "replace record.dynamodb?.NewImage with record.dynamodb.NewImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/announce-rematch.ts",
+      "line": "const before = readRematch(dynamodb?.OldImage);",
+      "mutation": "replace dynamodb?.OldImage with dynamodb.OldImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/announce-rematch.ts",
+      "line": "const after = readRematch(dynamodb?.NewImage);",
+      "mutation": "replace dynamodb?.NewImage with dynamodb.NewImage",
+      "reason": "DynamoDB sends the changed record with every stream event."
+    },
+    {
+      "file": "src/board-size.ts",
+      "line": "} catch {\nthrow new PlayersProblem(\"invalid-board-size\");\n}",
+      "mutation": "replace {… with {}",
+      "reason": "Without this, the request has no Board Size, which readBoardSize refuses with the same problem."
+    },
+    {
+      "file": "src/cancel-challenge.ts",
+      "line": "if (challenge.status === \"accepted\") {",
+      "mutation": "replace challenge.status === \"accepted\" with false",
+      "reason": "A second check gives the same answer: the database refuses the write because the Challenge is no longer pending, and reading it again finds the acceptance."
+    },
+    {
+      "file": "src/cancel-challenge.ts",
+      "line": "if (challenge.status === \"accepted\") {",
+      "mutation": "replace \"accepted\" with \"\"",
+      "reason": "A second check gives the same answer: the database refuses the write because the Challenge is no longer pending, and reading it again finds the acceptance."
+    },
+    {
+      "file": "src/cancel-challenge.ts",
+      "line": "if (challenge.status === \"accepted\") {\nthrow new PlayersProblem(\"challenge-already-accepted\");\n}",
+      "mutation": "replace {… with {}",
+      "reason": "A second check gives the same answer: the database refuses the write because the Challenge is no longer pending, and reading it again finds the acceptance."
+    },
+    {
+      "file": "src/challenge-store.ts",
+      "line": "const { Items = [] } = await this.#database.send(",
+      "mutation": "replace [] with [\"Stryker was here\"]",
+      "reason": "DynamoDB answers every query with a list, even when it is empty."
+    },
+    {
+      "file": "src/challenge-store.ts",
+      "line": "if (stored.status !== \"accepted\") throw error;",
+      "mutation": "replace stored.status !== \"accepted\" with false",
+      "reason": "The write was refused because the Challenge was not pending, and a Challenge never becomes pending again, so a stored one is accepted."
+    },
+    {
+      "file": "src/color-assignment.ts",
+      "line": "const COLORS: Color[] = [\"black\", \"white\"];",
+      "mutation": "replace \"white\" with \"\"",
+      "reason": "startGame only asks whether the creator plays Black, and gives them White otherwise."
+    },
+    {
+      "file": "src/player-name.ts",
+      "line": "} catch {\nthrow new PlayersProblem(\"invalid-player-name\");\n}",
+      "mutation": "replace {… with {}",
+      "reason": "Without this, the request has no Player Name, which readPlayerName refuses with the same problem."
+    },
+    {
+      "file": "src/publish-event.ts",
+      "line": "`Could not publish ${JSON.stringify(event)}: ${Entries?.[0]?.ErrorCode}`,",
+      "mutation": "replace Entries?.[0]?.ErrorCode with Entries?.[0].ErrorCode",
+      "reason": "EventBridge answers with one entry for each event it was sent, and this sends one."
+    },
+    {
+      "file": "src/publish-event.ts",
+      "line": "`Could not publish ${JSON.stringify(event)}: ${Entries?.[0]?.ErrorCode}`,",
+      "mutation": "replace Entries?.[0] with Entries[0]",
+      "reason": "EventBridge answers with one entry for each event it was sent, and this sends one."
+    },
+    {
+      "file": "src/rematch-store.ts",
+      "line": "error.CancellationReasons?.some(({ Code = \"\" }) =>",
+      "mutation": "replace error.CancellationReasons?.some with error.CancellationReasons.some",
+      "reason": "DynamoDB gives the reasons with every canceled transaction. Without them, both versions end in an error."
+    },
+    {
+      "file": "src/rematch-store.ts",
+      "line": "error.CancellationReasons?.some(({ Code = \"\" }) =>",
+      "mutation": "replace \"\" with \"Stryker was here!\"",
+      "reason": "Neither text is one of LOST_RACE_REASONS, so a reason without a code is ignored either way."
+    }
+  ]
+}

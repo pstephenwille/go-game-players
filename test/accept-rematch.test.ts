@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { TransactionCanceledException } from "@aws-sdk/client-dynamodb";
 import { beforeEach, describe, expect, it } from "vitest";
+import { acceptRematch } from "../src/accept-rematch.ts";
+import { RematchStore } from "../src/rematch-store.ts";
+import { justBeforeNext } from "./support/database-trouble.ts";
 import {
   type PlayersApi,
   startedGameId,
   startPlayersApi,
 } from "./support/players-api.ts";
+import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
 const RACE_ROUNDS = 20;
 const BOARD_SIZE = 13;
@@ -76,6 +81,17 @@ describe("After Ada offers Grace a Rematch", () => {
     });
   });
 
+  it("Ada finds that they play Black when Color Assignment gives them Black", async () => {
+    const blackCreatorApi = await startPlayersApi({ creatorColor: "black" });
+    const gameId = await startedGameId(blackCreatorApi, ada, grace);
+    await blackCreatorApi.offerRematch(ada, gameId);
+    await blackCreatorApi.acceptRematch(grace, gameId);
+
+    const read = await blackCreatorApi.readLatestRematch(ada, gameId);
+
+    expect(read.body.rematch?.color).toBe("black");
+  });
+
   it("someone who didn't play in the Game can't accept it", async () => {
     const reply = await api.acceptRematch(stranger, endedGameId);
 
@@ -113,6 +129,43 @@ describe("When Ada and Grace offer each other a Rematch at the same moment", () 
         gracesView.body.rematch?.gameId,
       );
     }
+  });
+});
+
+describe("When the database refuses Grace's acceptance because another request is changing the Rematch", () => {
+  it("Players tries again, and the Rematch is accepted", async () => {
+    const database = connectToDynamoDbLocal();
+    const rematches = new RematchStore(
+      database,
+      await createTable(database, "endedGameId"),
+      await createTable(database, "challengeId"),
+    );
+    await rematches.replace(undefined, {
+      endedGameId,
+      challengeId: randomUUID(),
+      status: "pending",
+      creatorPlayerId: ada,
+      opponentPlayerId: grace,
+      boardSize: BOARD_SIZE,
+      createdAt: "2026-12-14T09:00:00.000Z",
+    });
+    justBeforeNext(database, "TransactWriteItemsCommand", async () => {
+      throw new TransactionCanceledException({
+        message: "Transaction cancelled",
+        CancellationReasons: [{ Code: "TransactionConflict" }],
+        $metadata: {},
+      });
+    });
+
+    const accepted = await acceptRematch(
+      rematches,
+      endedGameId,
+      grace,
+      () => "black",
+      () => new Date("2026-12-14T09:05:00.000Z"),
+    );
+
+    expect(accepted).toMatchObject({ status: "accepted", endedGameId });
   });
 });
 
