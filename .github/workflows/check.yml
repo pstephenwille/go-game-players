@@ -28,7 +28,7 @@ jobs:
       - name: Install SST types for the infrastructure typecheck
         run: pnpm sst install --stage dev
       - run: pnpm check
-      - uses: pstephenwille/go-game-org-ai/actions/check-unfinished-work@v0.11.2
+      - uses: pstephenwille/go-game-org-ai/actions/check-unfinished-work@v0.12.2
       - run: pnpm test
 
   changed-mutants:
@@ -47,4 +47,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: pstephenwille/go-game-org-ai/actions/check-changed-mutants@v0.11.2
+      - uses: pstephenwille/go-game-org-ai/actions/check-changed-mutants@v0.12.2
