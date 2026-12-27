@@ -9,6 +9,8 @@
   "scripts": {
     "check": "biome check . && tsc && tsc -p tsconfig.infra.json",
     "test": "vitest run",
+    "test:mutations": "node ../go-game-org-ai/mutation-checks/src/check-changed-mutants-cli.ts",
+    "test:mutations:all": "mkdir -p node_modules/.cache && rm -f node_modules/.cache/mutation-results.json && node ../go-game-org-ai/mutation-checks/src/measure-mutation-score-cli.ts node_modules/.cache/mutation-score.json node_modules/.cache/mutation-results.json",
     "test:deployed": "vitest run --config vitest.deployed.config.ts"
   },
   "devDependencies": {
