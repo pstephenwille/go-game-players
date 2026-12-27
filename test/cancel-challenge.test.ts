@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
+import { cancelChallenge } from "../src/cancel-challenge.ts";
+import { ChallengeStore } from "../src/challenge-store.ts";
+import { justBeforeNext } from "./support/database-trouble.ts";
 import {
   createdChallengeId,
   type PlayersApi,
   startPlayersApi,
 } from "./support/players-api.ts";
+import { connectToDynamoDbLocal, createTable } from "./support/tables.ts";
 
 const RACE_ROUNDS = 20;
 const creator = randomUUID();
@@ -84,6 +88,27 @@ test("canceling a Challenge twice finds nothing the second time", async () => {
 
   expect(reply.status).toBe(404);
   expect(reply.body.code).toBe("challenge-not-found");
+});
+
+test("when the creator cancels a Challenge in two tabs at once, the tab that comes second finds nothing", async () => {
+  const database = connectToDynamoDbLocal();
+  const tableName = await createTable(database, "challengeId");
+  const secondTab = new ChallengeStore(database, tableName);
+  const firstTab = new ChallengeStore(connectToDynamoDbLocal(), tableName);
+  await firstTab.add({
+    challengeId,
+    status: "pending",
+    creatorPlayerId: creator,
+    boardSize: 9,
+    createdAt: "2026-12-14T09:00:00.000Z",
+  });
+  justBeforeNext(database, "DeleteItemCommand", () =>
+    cancelChallenge(firstTab, challengeId, creator),
+  );
+
+  await expect(
+    cancelChallenge(secondTab, challengeId, creator),
+  ).rejects.toMatchObject({ code: "challenge-not-found" });
 });
 
 test("a cancel and an acceptance at the same moment never both succeed", async () => {

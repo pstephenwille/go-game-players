@@ -53,6 +53,15 @@ test("a Challenge request that is not JSON is rejected", async () => {
   expect(reply.body.code).toBe("invalid-board-size");
 });
 
+test("a Challenge request that holds null is rejected", async () => {
+  const api = await startPlayersApi();
+
+  const reply = await api.sendChallengeBody(randomUUID(), "null");
+
+  expect(reply.status).toBe(400);
+  expect(reply.body.code).toBe("invalid-board-size");
+});
+
 test("each Challenge has its own id", async () => {
   const api = await startPlayersApi();
   const playerId = randomUUID();
