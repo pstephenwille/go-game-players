@@ -29,7 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: pstephenwille/go-game-org-ai/actions/measure-mutation-score@v0.12.2
+      - uses: pstephenwille/go-game-org-ai/actions/measure-mutation-score@v0.13.2
 
   publish:
     needs: measure
@@ -38,4 +38,4 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: pstephenwille/go-game-org-ai/actions/publish-mutation-score@v0.12.2
+      - uses: pstephenwille/go-game-org-ai/actions/publish-mutation-score@v0.13.2
