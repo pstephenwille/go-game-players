@@ -44,14 +44,33 @@
     {
       "Sid": "AppResources",
       "Effect": "Allow",
-      "Action": ["dynamodb:*", "events:*", "lambda:*", "sqs:*"],
+      "Action": ["dynamodb:*", "events:*", "lambda:*", "sns:*", "sqs:*"],
       "Resource": [
         "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/go-game-players-*",
         "arn:aws:events:us-east-1:ACCOUNT_ID:event-bus/go-game-players-*",
         "arn:aws:events:us-east-1:ACCOUNT_ID:rule/go-game-players-*",
         "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:go-game-players-*",
+        "arn:aws:sns:us-east-1:ACCOUNT_ID:go-game-players-*",
         "arn:aws:sqs:us-east-1:ACCOUNT_ID:go-game-players-*"
       ]
+    },
+    {
+      "Sid": "AppAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:ListTagsForResource",
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:us-east-1:ACCOUNT_ID:alarm:go-game-players-*"
+    },
+    {
+      "Sid": "DescribeAlarms",
+      "Effect": "Allow",
+      "Action": "cloudwatch:DescribeAlarms",
+      "Resource": "*"
     },
     {
       "Sid": "StreamSubscriptions",

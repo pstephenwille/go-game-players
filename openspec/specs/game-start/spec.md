@@ -27,7 +27,7 @@ Accepting a Challenge SHALL cause a `GameStarted` event that matches the Players
 
 ### Requirement: Never lose a Game start
 
-Once a Challenge is accepted, its Game start SHALL be announced at least once, or be kept for a person to act on if it still cannot be sent.
+Once a Challenge is accepted, its Game start SHALL be announced at least once. If it still cannot be sent after 20 hours, the Game is called off and the owner is told.
 
 #### Scenario: Event bus unavailable
 
@@ -36,8 +36,32 @@ Once a Challenge is accepted, its Game start SHALL be announced at least once, o
 
 #### Scenario: Event that cannot be sent
 
-- **WHEN** sending an event keeps failing until the retries run out
-- **THEN** it is kept where a person can find it, and later Game starts are still announced
+- **WHEN** sending a Game's start has failed for 15 minutes
+- **THEN** the owner is told, and it is tried again until 20 hours have passed
+
+#### Scenario: Event that cannot be sent within 20 hours
+
+- **WHEN** sending a Game's start still fails after 20 hours
+- **THEN** the owner is told, the event is kept for 14 days so that the cause can be found, and later Game starts are still announced
+
+### Requirement: Say whether a Game can still be created
+
+Either Player of a Game SHALL be able to read when its Challenge was accepted, and whether the Game can still be created.
+
+#### Scenario: Within 20 hours
+
+- **WHEN** a Player of the Game reads it within 20 hours of the Challenge being accepted
+- **THEN** the response says that the Game can still be created
+
+#### Scenario: After 20 hours
+
+- **WHEN** a Player of the Game reads it 20 hours or more after the Challenge was accepted
+- **THEN** the response says that the Game can't be created any more
+
+#### Scenario: Anyone else, or an unknown Game
+
+- **WHEN** someone else reads it, or no accepted Challenge led to the Game
+- **THEN** the request is rejected
 
 ### Requirement: Publish where to subscribe
 
