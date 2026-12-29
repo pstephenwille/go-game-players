@@ -7,6 +7,7 @@ The Players context: who a Player is, and how one challenges another to a Game. 
 - Once per clone: `claude plugin install core@go-game-org-ai --scope project`
 - `pnpm install`. GitHub Packages needs a classic token with `read:packages` in `~/.npmrc`.
 - `pnpm sst install --stage dev` downloads the types `pnpm check` needs.
+- Once per AWS account, after the first deploy: `infra/aws-account/subscribe-to-alarms.sh` asks for the address that alarms are emailed to. Never write that address in this repo, which is public.
 - Docker must be running for the tests, which use DynamoDB Local.
 
 ## Commands
@@ -18,6 +19,7 @@ The Players context: who a Player is, and how one challenges another to a Game. 
 - Merging: GitHub refuses to merge or push to `main` until `check` and `changed-mutants` have passed on that commit. Upgrades record them as statuses, because GitHub doesn't count the checks they start (go-game-org-ai ADR 0002).
 - Mutation score: `mutation-score.yml` measures all of `src/` after each Deploy run and puts the score on the `mutation-score` branch (go-game-org-ai ADR 0005). Its log lists what the tests miss. Nothing waits for it. Never edit or delete that branch.
 - Deploy: merging to `main` deploys the shared `dev` stage, then runs `pnpm test:deployed` against it. It ends with go-game-fe's two-player test, which plays on the deployed site.
+- Failed Game starts: a `GameStarted` event that can't be sent is tried again for 20 hours. Then its Game is called off (domain ADR 0021), and the event is kept in the `FailedEvents` bucket for 14 days. Nothing has to be resent.
 
 ## Domain
 

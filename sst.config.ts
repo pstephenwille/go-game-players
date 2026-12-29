@@ -14,7 +14,10 @@ const FUNCTION_DEFAULTS = {
 } as const;
 /** Created by infra/aws-account/create-deploy-role.sh; the deploy role may create only roles bound by it. */
 const PERMISSIONS_BOUNDARY = "go-game-players-boundary";
-const OLDEST_EVENT_TO_RETRY_SECONDS = 15 * 60;
+/** Leaves time to save an event before the stream deletes it after 24 hours (domain ADR 0021). */
+const LONGEST_GAME_START_RETRY_SECONDS = 20 * 60 * 60;
+const LONGEST_REMATCH_RETRY_SECONDS = 15 * 60;
+const MINUTES_BEFORE_A_WAITING_START_IS_REPORTED = 15;
 const DELIVERED_EVENT_RETENTION_SECONDS = 5 * 60;
 
 export default $config({
@@ -145,7 +148,9 @@ export default $config({
       });
     }
 
-    const failedEvents = new sst.aws.Bucket("FailedEvents");
+    const failedEvents = new sst.aws.Bucket("FailedEvents", {
+      lifecycle: [{ expiresIn: "14 days" }],
+    });
     const announcerEnvironment = {
       EVENT_BUS_NAME: eventBus.name,
       PLAYER_NAMES_TABLE: playerNamesTable.name,
@@ -170,7 +175,6 @@ export default $config({
     const announcementDelivery = {
       startingPosition: "TRIM_HORIZON",
       batchSize: 1,
-      maximumRecordAgeInSeconds: OLDEST_EVENT_TO_RETRY_SECONDS,
       destinationConfig: { onFailure: { destinationArn: failedEvents.arn } },
     };
     const announceGames = new sst.aws.Function("AnnounceGames", {
@@ -179,22 +183,116 @@ export default $config({
       environment: announcerEnvironment,
       permissions: announceChangesTo(challengesTable),
     });
-    new aws.lambda.EventSourceMapping("AcceptedChallenges", {
-      ...announcementDelivery,
-      eventSourceArn: challengesTable.nodes.table.streamArn,
-      functionName: announceGames.name,
-    });
+    const acceptedChallenges = new aws.lambda.EventSourceMapping(
+      "AcceptedChallenges",
+      {
+        ...announcementDelivery,
+        eventSourceArn: challengesTable.nodes.table.streamArn,
+        functionName: announceGames.name,
+        maximumRecordAgeInSeconds: LONGEST_GAME_START_RETRY_SECONDS,
+      },
+    );
     const announceRematches = new sst.aws.Function("AnnounceRematches", {
       ...FUNCTION_DEFAULTS,
       handler: "src/lambda/announce-rematch.handler",
       environment: announcerEnvironment,
       permissions: announceChangesTo(rematchesTable),
     });
-    new aws.lambda.EventSourceMapping("OfferedAndAnsweredRematches", {
-      ...announcementDelivery,
-      eventSourceArn: rematchesTable.nodes.table.streamArn,
-      functionName: announceRematches.name,
+    const answeredRematches = new aws.lambda.EventSourceMapping(
+      "OfferedAndAnsweredRematches",
+      {
+        ...announcementDelivery,
+        eventSourceArn: rematchesTable.nodes.table.streamArn,
+        functionName: announceRematches.name,
+        maximumRecordAgeInSeconds: LONGEST_REMATCH_RETRY_SECONDS,
+      },
+    );
+
+    /** infra/aws-account/subscribe-to-alarms.sh adds the owner's address, which must stay out of this public repo. */
+    const alarms = new aws.sns.Topic("Alarms", {
+      name: `${$app.name}-${$app.stage}-Alarms`,
     });
+    const alarmsAcceptNotices = new aws.sns.TopicPolicy("AlarmsAcceptNotices", {
+      arn: alarms.arn,
+      policy: $jsonStringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: {
+              Service: ["cloudwatch.amazonaws.com", "events.amazonaws.com"],
+            },
+            Action: "sns:Publish",
+            Resource: alarms.arn,
+          },
+        ],
+      }),
+    });
+    new aws.cloudwatch.MetricAlarm("GameStartsWaiting", {
+      name: `${$app.name}-${$app.stage}-GameStartsWaiting`,
+      alarmDescription: `Players has failed to announce a Game for ${MINUTES_BEFORE_A_WAITING_START_IS_REPORTED} minutes, so Gameplay can't create it. It is tried again until 20 hours after its Challenge was accepted.`,
+      namespace: "AWS/Lambda",
+      metricName: "IteratorAge",
+      dimensions: { FunctionName: announceGames.name },
+      statistic: "Maximum",
+      period: 5 * 60,
+      evaluationPeriods: 1,
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+      threshold: MINUTES_BEFORE_A_WAITING_START_IS_REPORTED * 60 * 1000,
+      treatMissingData: "notBreaching",
+      alarmActions: [alarms.arn],
+    });
+
+    new aws.s3.BucketNotification("FailedEventsAreReported", {
+      bucket: failedEvents.name,
+      eventbridge: true,
+    });
+    const finalNotices = [
+      {
+        name: "GameStartFailed",
+        source: acceptedChallenges,
+        notice:
+          "Final notice: Players couldn't announce a Game within 20 hours, so it was called off. Nothing has to be resent.",
+      },
+      {
+        name: "RematchEventFailed",
+        source: answeredRematches,
+        notice:
+          "Players couldn't announce what happened to a Rematch, so a Player missed a Notification. No Game is affected.",
+      },
+    ];
+    for (const { name, source, notice } of finalNotices) {
+      const eventSaved = new aws.cloudwatch.EventRule(name, {
+        name: `${$app.name}-${$app.stage}-${name}`,
+        eventPattern: $jsonStringify({
+          source: ["aws.s3"],
+          "detail-type": ["Object Created"],
+          detail: {
+            bucket: { name: [failedEvents.name] },
+            object: {
+              key: [{ prefix: $interpolate`aws/lambda/${source.uuid}/` }],
+            },
+          },
+        }),
+      });
+      new aws.cloudwatch.EventTarget(
+        `${name}Notice`,
+        {
+          rule: eventSaved.name,
+          arn: alarms.arn,
+          inputTransformer: {
+            inputPaths: {
+              bucket: "$.detail.bucket.name",
+              key: "$.detail.object.key",
+            },
+            inputTemplate: JSON.stringify(
+              `${notice} To find the cause, its event is kept for 14 days in the bucket <bucket>, under <key>`,
+            ),
+          },
+        },
+        { dependsOn: [alarmsAcceptNotices] },
+      );
+    }
 
     const deliveredEvents = new sst.aws.Queue("DeliveredEvents", {
       transform: {

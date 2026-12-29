@@ -27,6 +27,8 @@ interface ReplyBody {
   opponentPlayerId?: string;
   rematch?: ReplyBody;
   rematches?: ReplyBody[];
+  startedAt?: string;
+  canStillStart?: boolean;
 }
 
 export interface Reply {
@@ -42,6 +44,7 @@ export interface PlayersApi {
   listPendingChallenges(playerId: string): Promise<Reply>;
   cancelChallenge(playerId: string, challengeId: string): Promise<Reply>;
   acceptChallenge(playerId: string, challengeId: string): Promise<Reply>;
+  readGameStart(playerId: string, gameId: string): Promise<Reply>;
   offerRematch(playerId: string, endedGameId: string): Promise<Reply>;
   readLatestRematch(playerId: string, endedGameId: string): Promise<Reply>;
   acceptRematch(playerId: string, endedGameId: string): Promise<Reply>;
@@ -56,6 +59,7 @@ export interface PlayersApi {
 
 interface PlayersApiOptions {
   creatorColor?: Color;
+  now?: () => Date;
 }
 
 export const FIRST_CREATED_AT = "2026-12-14T09:00:00.000Z";
@@ -73,6 +77,7 @@ function steppingClock(): () => Date {
 
 export async function startPlayersApi({
   creatorColor = "black",
+  now = steppingClock(),
 }: PlayersApiOptions = {}): Promise<PlayersApi> {
   const database = connectToDynamoDbLocal();
   const challengesTable = await createChallengesTable(database);
@@ -84,7 +89,7 @@ export async function startPlayersApi({
     new RematchStore(database, rematchesTable, challengesTable),
     new PlayerNameStore(database, playerNamesTable),
     () => creatorColor,
-    steppingClock(),
+    now,
   );
 
   async function send(
@@ -140,6 +145,10 @@ export async function startPlayersApi({
         `/challenges/${challengeId}/acceptance`,
         { playerId },
       ),
+    readGameStart: (playerId, gameId) =>
+      send("get", "/games/{gameId}/start", `/games/${gameId}/start`, {
+        playerId,
+      }),
     offerRematch: (playerId, endedGameId) =>
       send(
         "post",

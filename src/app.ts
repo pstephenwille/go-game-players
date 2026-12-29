@@ -15,6 +15,8 @@ import type {
 import type { ChallengeStore } from "./challenge-store.ts";
 import { declineRematch } from "./decline-rematch.ts";
 import { findEndedGame } from "./ended-game.ts";
+import { findGame } from "./find-game.ts";
+import { describeGameStart } from "./game-start.ts";
 import { offerRematch } from "./offer-rematch.ts";
 import { readPlayerName } from "./player-name.ts";
 import type { PlayerNameStore } from "./player-name-store.ts";
@@ -155,6 +157,15 @@ export function createApp(
     return context.json({
       rematches: pending.map((rematch) => describeRematch(rematch, playerId)),
     });
+  });
+
+  app.get("/games/:gameId/start", async (context) => {
+    const game = await findGame(
+      challenges,
+      context.req.param("gameId"),
+      context.get("playerId"),
+    );
+    return context.json(describeGameStart(game, now()));
   });
 
   app.get("/games/:endedGameId/rematch", async (context) => {

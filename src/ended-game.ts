@@ -1,6 +1,6 @@
 import type { BoardSize } from "./board-size.ts";
 import type { ChallengeStore } from "./challenge-store.ts";
-import { PlayersProblem } from "./players-problem.ts";
+import { findGame } from "./find-game.ts";
 
 export interface EndedGame {
   endedGameId: string;
@@ -14,12 +14,11 @@ export async function findEndedGame(
   endedGameId: string,
   playerId: string,
 ): Promise<EndedGame> {
-  const game = await challenges.findByGame(endedGameId);
-  if (!game) throw new PlayersProblem("game-not-found");
-  const { blackPlayerId, whitePlayerId, boardSize } = game;
-  if (playerId !== blackPlayerId && playerId !== whitePlayerId) {
-    throw new PlayersProblem("not-your-game");
-  }
+  const { blackPlayerId, whitePlayerId, boardSize } = await findGame(
+    challenges,
+    endedGameId,
+    playerId,
+  );
   const opponentPlayerId =
     playerId === blackPlayerId ? whitePlayerId : blackPlayerId;
   return { endedGameId, boardSize, opponentPlayerId };
